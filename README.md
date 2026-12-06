@@ -42,7 +42,6 @@ Suggested orders as of 2026-11-08 (one order per vendor to the warehouse, Wareho
 
   Ridgeline Roasters       Warehouse            3 items  $    113.40  cost_missing
   Valley Dairy             Warehouse            2 items  $     76.80  below_minimum (short 1 cases of 4 cases)
-  (no vendor)              Warehouse            1 items  $     36.00  vendor_missing
   ...
 ```
 
@@ -73,8 +72,10 @@ vendor (per store, or at the warehouse). Each cart says whether it meets the
 vendor's minimum; a minimum never raises a quantity, so a cart below it is your
 call. Each line has the units and cases to order, the cost, the expected demand
 it covers, and flags for anything missing (no unit cost, no case size, negative
-stock in Square). `forecast.csv` shows every item's expected sales per week and
-weeks of cover at each store. [All columns](docs/data-files.md#files-plan-writes).
+stock in Square). Only items with a vendor in `items.csv` are ordered; items
+that sell without one are listed in `needs_vendor.csv`, so you can add them.
+`forecast.csv` shows every item's expected sales per week and weeks of cover at
+each store. [All columns](docs/data-files.md#files-plan-writes).
 
 ## How it decides
 

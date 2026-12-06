@@ -12,6 +12,10 @@ First public version.
   last case, and checks vendor minimums. Writes `suggested_orders.csv` and
   `forecast.csv`.
 - Vendor terms by Square id, SKU or barcode; unmatched rows listed.
+- Only items with a vendor are ordered. Items that sell without one are still
+  forecast (`forecast.csv` is unchanged) but no longer get order lines in a
+  "(no vendor)" cart; `plan` lists them in `needs_vendor.csv` (item, reason,
+  units sold, expected units per week) and the summary counts them.
 - When Square refuses a read, `pull` names the missing permission
   (`MERCHANT_PROFILE_READ`, `ITEMS_READ`, `INVENTORY_READ`, `ORDERS_READ`);
   the setup guide lists what each one is for, and recommends `VENDOR_READ`

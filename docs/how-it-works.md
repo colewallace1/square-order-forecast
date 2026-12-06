@@ -89,6 +89,13 @@ is priced before it is committed:
 A vendor minimum never raises a quantity. A cart below its minimum is your
 call: wait, add items, or place it anyway.
 
+## Items without a vendor
+
+Every item that sells is forecast, but only items with a vendor in `items.csv`
+are ordered. An item with no vendor gets the default terms (7-day lead time,
+ordered weekly) for its forecast, appears in `forecast.csv`, and is listed in
+`needs_vendor.csv` instead of `suggested_orders.csv`.
+
 ## How closely it matches fina
 
 On one four-store specialty food retailer with a central warehouse, given the

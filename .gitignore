@@ -10,4 +10,5 @@ data/
 suggested_orders.csv
 forecast.csv
 unmatched_items.csv
+needs_vendor.csv
 ci_orders.csv

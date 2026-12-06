@@ -352,19 +352,45 @@ def test_history_starts_at_first_sale_and_uses_open_days_only():
     assert {r.variation_id: r.history_days for r in result.forecasts} == {"V1": 168, "NEW": 10}
 
 
-def test_store_that_never_carried_the_item_gets_no_line():
+def test_store_that_never_carried_the_item_gets_no_forecast():
     sales = one_a_day("V1", "L1") + one_a_day("V2", "L2")
     stock = {("V2", "L1"): 0.0}  # L1 stocks V2 but has not sold it yet
     result = planner.plan(sales, stock, {}, {}, {})
-    pairs = {(l.variation_id, l.location) for l in lines_of(result)}
+    pairs = {(row.variation_id, row.location_id) for row in result.forecasts}
     assert pairs == {("V1", "L1"), ("V2", "L2"), ("V2", "L1")}
 
 
-def test_vendor_missing_goes_to_no_vendor_cart():
-    result = planner.plan(one_a_day(), {}, {}, {"V1": Item("V1", unit_cost_cents=100)}, {})
-    (cart,) = result.carts
-    assert (cart.vendor, cart.status) == (planner.NO_VENDOR, "vendor_missing")
-    assert cart.lines[0].order_units > 0
+def test_item_without_a_vendor_is_forecast_but_not_ordered():
+    sales = one_a_day("V1") + one_a_day("V2") + daily("V3", "L1", {age: 2.0 for age in range(0, 168, 7)})
+    catalog = {"V2": CatalogEntry("V2", sku="NEW-2", item_name="Fig Jam", gtin="0123")}
+    blank = {"V1": Item("V1", sku="MUG-1", name="Mug", unit_cost_cents=100)}
+    result = planner.plan(sales, {}, catalog, blank, {})
+    assert result.carts == ()
+    # The same item with a vendor (default terms) forecasts the same, and is ordered.
+    named = {"V1": Item("V1", sku="MUG-1", name="Mug", vendor="Acme", unit_cost_cents=100),
+             "V2": Item("V2", vendor="Acme"), "V3": Item("V3", vendor="Acme")}
+    ordered = planner.plan(sales, {}, catalog, named, {})
+    assert result.forecasts == ordered.forecasts
+    assert {line.variation_id for line in lines_of(ordered)} == {"V1", "V2", "V3"}
+    assert [(row.variation_id, row.sku, row.gtin, row.name, row.reason, row.units_sold)
+            for row in result.needs_vendor] == [
+        ("V2", "NEW-2", "0123", "Fig Jam", "not_in_items_csv", 168.0),  # best sellers first, then by name
+        ("V1", "MUG-1", "", "Mug", "vendor_blank", 168.0),
+        ("V3", "", "", "", "not_in_items_csv", 48.0),
+    ]
+    per_week = {row.variation_id: row.expected_per_week for row in result.forecasts}
+    assert [row.expected_per_week for row in result.needs_vendor] == [per_week["V2"], per_week["V1"],
+                                                                      per_week["V3"]]
+    assert ordered.needs_vendor == ()
+
+
+def test_needs_vendor_sums_the_stores_and_skips_the_warehouse():
+    sales = one_a_day("V1", "L1") + one_a_day("V1", "L2") + one_a_day("V1", "WH")
+    result = planner.plan(sales, {}, {}, {}, {}, warehouse="WH")
+    assert result.carts == ()
+    (row,) = result.needs_vendor
+    assert row.units_sold == 336.0
+    assert row.expected_per_week == sum(f.expected_per_week for f in result.forecasts)
 
 
 def line(units, cost=100, case_pack=None):
@@ -390,7 +416,6 @@ def test_cart_minimum_states():
     assert classify([line(1)], None, "") == ("no_minimum_on_file", "", "")
     assert classify([line(1)], None, "dollars") == ("no_minimum_on_file", "", "")
     assert planner.classify_cart("Acme", None, [line(1)])[0] == "no_minimum_on_file"
-    assert planner.classify_cart(planner.NO_VENDOR, None, [line(1)])[0] == "vendor_missing"
 
 
 def test_minimum_never_raises_quantities():

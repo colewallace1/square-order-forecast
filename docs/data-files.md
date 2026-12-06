@@ -65,8 +65,10 @@ category and your other stores, and it gets reordered. To stop ordering an item,
 delete its row or blank its vendor. The starter file lists every item in your
 Square catalog, archived ones included, so trim it to what you actually stock.
 
-Items that sell but are not in items.csv still get a quantity, in a
-"(no vendor)" group, so nothing that sells is silently ignored.
+Only items with a vendor are ordered. An item that sells but has no vendor
+(no row in items.csv, or a row with a blank vendor) is still forecast, and is
+listed in `needs_vendor.csv` when you plan, so nothing that sells is silently
+ignored. Give it a vendor to start ordering it.
 
 **Matching.** You can paste a vendor price list keyed by SKU or barcode. A row
 whose variation_id is in the catalog wins over SKU and barcode rows for the
@@ -92,12 +94,12 @@ nothing are written to `unmatched_items.csv` when you plan, and not planned.
 ### suggested_orders.csv
 
 One row per item to order, grouped into carts: one per vendor per store, or one
-per vendor at the warehouse.
+per vendor at the warehouse. Only items with a vendor appear here.
 
 | Column | Meaning |
 | --- | --- |
 | vendor, location | The cart. |
-| cart_status | `ready` (meets the minimum, or the vendor has none), `below_minimum` (`cart_gap` says how far short), `no_minimum_on_file`, `cost_missing` (dollar minimum but a line has no unit cost), `case_pack_missing` (case minimum but a line has no case pack), or `vendor_missing`. |
+| cart_status | `ready` (meets the minimum, or the vendor has none), `below_minimum` (`cart_gap` says how far short), `no_minimum_on_file`, `cost_missing` (dollar minimum but a line has no unit cost), or `case_pack_missing` (case minimum but a line has no case pack). |
 | cart_total, cart_minimum, cart_gap | Dollars for lines with a known cost; the minimum; the shortfall. |
 | variation_id, sku, name | The item. |
 | on_hand | Stock at the store; in warehouse mode, the warehouse and stores together. |
@@ -123,10 +125,22 @@ call: wait, add items, or place it anyway.
 
 ### forecast.csv
 
-Every planned item at every store: variation_id, location,
+Every forecast item at every store, with or without a vendor: variation_id, location,
 expected_units_per_week, on_hand, weeks_of_cover, days_of_history (in-stock
 days the forecast learned from), service_level (0 means the store is not kept
 in stock for this item).
+
+### needs_vendor.csv
+
+Written only when some items sell but have no vendor. One row per item, best
+sellers first. These items are forecast but not ordered.
+
+| Column | Meaning |
+| --- | --- |
+| variation_id, sku, gtin, name | The item, from items.csv or the catalog. Copy these into items.csv. |
+| reason | `not_in_items_csv` (no row matched the item) or `vendor_blank` (the row has no vendor). |
+| units_sold | Net units sold at the stores in the last 168 days. |
+| expected_units_per_week | Forecast demand, all stores together. |
 
 ### unmatched_items.csv
 

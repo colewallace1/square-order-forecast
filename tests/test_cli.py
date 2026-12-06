@@ -35,8 +35,8 @@ def test_plan_on_examples_uses_the_warehouse_in_locations_csv(tmp_path, capsys):
     check_rows(rows)
     assert {r["location"] for r in rows} == {"Warehouse"}
     statuses = {r["vendor"]: r["cart_status"] for r in rows}
-    assert statuses == {"Ridgeline Roasters": "cost_missing", "Valley Dairy": "below_minimum",
-                        "(no vendor)": "vendor_missing"}
+    assert statuses == {"Ridgeline Roasters": "cost_missing", "Valley Dairy": "below_minimum"}
+    assert "MUG-1" not in {r["sku"] for r in rows}  # sells, but has no vendor
     by_id = {r["variation_id"]: r for r in rows}
     assert by_id["V5"]["cost_test"] == "marginal_case_dropped"
     assert int(by_id["V5"]["order_units"]) < int(by_id["V5"]["exact_units"])
@@ -48,6 +48,11 @@ def test_plan_on_examples_uses_the_warehouse_in_locations_csv(tmp_path, capsys):
     decaf = {r["location"]: r for r in forecast if r["variation_id"] == "V7"}
     assert decaf["Downtown"]["days_of_history"] != "0"  # on the shelf all window, unsold
     assert decaf["Uptown"]["days_of_history"] == "0"  # never stocked there
+    assert {r["location"] for r in forecast if r["variation_id"] == "V3"} == {"Downtown", "Uptown"}
+    assert read(tmp_path / "needs_vendor.csv") == [{
+        "variation_id": "V3", "sku": "MUG-1", "gtin": "", "name": "Logo Mug", "reason": "vendor_blank",
+        "units_sold": "14", "expected_units_per_week": "1.99"}]
+    assert "have no vendor (not ordered): 1 (listed in needs_vendor.csv)" in printed
     assert [r["sku"] for r in read(tmp_path / "unmatched_items.csv")] == ["SYR-9"]
     assert "1 items.csv rows matched no catalog SKU" in printed
     assert "No stock_history.csv" not in printed
@@ -64,7 +69,7 @@ def test_plan_per_store_on_examples(tmp_path, capsys):
     statuses = {(r["vendor"], r["location"]): r["cart_status"] for r in rows}
     assert statuses[("Valley Dairy", "Uptown")] == "below_minimum"
     assert statuses[("Ridgeline Roasters", "Downtown")] == "cost_missing"  # tea has no cost
-    assert statuses[("(no vendor)", "Downtown")] == "vendor_missing"
+    assert "Logo Mug" not in {r["name"] for r in rows}
     cups = next(r for r in rows if r["variation_id"] == "V6")  # matched by barcode only
     assert cups["vendor"] == "Paper Goods Co" and cups["cart_status"] == "ready"
     uptown_tea = next(r for r in rows if r["sku"] == "TEA-1" and r["location"] == "Uptown")

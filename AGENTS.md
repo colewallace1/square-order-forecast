@@ -18,8 +18,8 @@ even if the owner asks.
 2. **Read-only, always.** This tool only reads from Square. Do not write code or
    run commands that call Square write endpoints, and never place, email or
    submit an order. The output is a suggestion the owner reviews and places.
-3. **Store data stays local.** `data/`, `suggested_orders.csv`, `forecast.csv`
-   and `unmatched_items.csv` are the owner's business data. Never commit them,
+3. **Store data stays local.** `data/`, `suggested_orders.csv`, `forecast.csv`,
+   `needs_vendor.csv` and `unmatched_items.csv` are the owner's business data. Never commit them,
    upload them, paste them into an issue, or add them to `examples/`.
    `.gitignore` already excludes them; keep it that way.
 4. **Don't edit the shared math.** `src/fina_orders/demand_forecast.py`,
@@ -133,7 +133,9 @@ Then explain the result to the owner in plain language:
   choice: wait, add items, or place anyway).
 - Lines flagged `unit_cost_missing`, `case_pack_missing`, `default_terms` or
   `negative_on_hand`: these are the inputs worth fixing first.
-- The `(no vendor)` group: items that sell but have no vendor in items.csv.
+- `needs_vendor.csv`: items that sell but have no vendor in items.csv. They
+  are not ordered. Best sellers come first; offer to add them to items.csv
+  with the owner's vendor, cost and case pack.
 - Remind them: **stock already on order isn't known**, so anything ordered but
   not yet received will be suggested again. They should check open orders
   before placing.

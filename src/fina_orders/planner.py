@@ -24,7 +24,6 @@ DEFAULT_RECEIVING_DAYS = 1
 DEFAULT_TRANSFER_DAYS = 3
 DEFAULT_CARRYING_RATE = 0.20  # fina's case_carrying_rate_annual
 MAX_HORIZON_DAYS = 60
-NO_VENDOR = "(no vendor)"
 # fina policy for the cost test's decline signal.
 DECLINE_ZERO_SALES_EXPOSED_DAYS = 28
 DECLINE_RECENT_TO_PRIOR_RATIO = 0.5
@@ -66,8 +65,7 @@ class OrderLine:
 class Cart:
     vendor: str
     location: str
-    status: str  # ready | below_minimum | no_minimum_on_file | cost_missing
-    #              | case_pack_missing | vendor_missing
+    status: str  # ready | below_minimum | no_minimum_on_file | cost_missing | case_pack_missing
     total_cents: int  # lines with a known unit cost only
     minimum: str
     gap: str
@@ -86,6 +84,18 @@ class ForecastRow:
 
 
 @dataclass(frozen=True)
+class NeedsVendor:
+    """An item that sold but has no vendor in items.csv, so it gets no order line."""
+    variation_id: str
+    sku: str
+    gtin: str
+    name: str
+    reason: str  # not_in_items_csv | vendor_blank
+    units_sold: float  # net units sold at the stores over the history window
+    expected_per_week: float  # forecast demand, summed over the stores
+
+
+@dataclass(frozen=True)
 class Plan:
     as_of: date
     warehouse: str | None  # None: one order per store
@@ -95,6 +105,7 @@ class Plan:
     deferred: tuple[tuple[str, str], ...] = field(default=())  # (variation, location) the cost test held back
     not_sized: tuple[tuple[str, str, str], ...] = field(default=())  # (variation, location, reason)
     stock_history_used: bool = False
+    needs_vendor: tuple[NeedsVendor, ...] = field(default=())  # sold, but no vendor: not ordered
 
 
 @dataclass(frozen=True)
@@ -131,14 +142,15 @@ def vendor_terms(item: Item | None, vendors: Mapping[str, Vendor], *, warehouse_
     ``receiving_days`` to put away, and in warehouse mode ``transfer_days``
     more to reach a store shelf. It must cover demand from tomorrow until the
     day before the following order (``order_every_days`` later) reaches the
-    shelf: ``horizon = pre_receipt_days + order_every_days``.
+    shelf: ``horizon = pre_receipt_days + order_every_days``. An item with no
+    vendor gets the default terms, so it is still forecast; it is not ordered.
     """
-    name = item.vendor if item and item.vendor else NO_VENDOR
-    vendor = vendors.get(name) if name != NO_VENDOR else None
+    name = item.vendor if item else ""
+    vendor = vendors.get(name) if name else None
     flags = []
     lead = vendor.lead_time_days if vendor else None
     every = vendor.order_every_days if vendor else None
-    if name != NO_VENDOR and (vendor is None or lead is None or every is None):
+    if name and (vendor is None or lead is None or every is None):
         flags.append("default_terms")
     lead = DEFAULT_LEAD_TIME_DAYS if lead is None else lead
     every = DEFAULT_ORDER_EVERY_DAYS if every is None else every
@@ -342,8 +354,6 @@ def classify_cart(vendor_name: str, vendor: Vendor | None, lines: Sequence[Order
     line's cost, cases need every line's case pack, units count units.
     "none" means the vendor has no minimum; blank means none on file.
     """
-    if vendor_name == NO_VENDOR:
-        return "vendor_missing", "", ""
     unit = vendor.minimum_unit if vendor else ""
     if unit == "none":
         return "ready", "none", ""
@@ -378,7 +388,7 @@ def build_carts(lines: Sequence[OrderLine], vendors: Mapping[str, Vendor]) -> tu
         status, minimum, gap = classify_cart(vendor_name, vendors.get(vendor_name), members)
         total = sum(line.line_cost_cents or 0 for line in members)
         carts.append(Cart(vendor_name, location, status, total, minimum, gap, tuple(members)))
-    carts.sort(key=lambda cart: (cart.vendor == NO_VENDOR, cart.vendor.casefold(), cart.location))
+    carts.sort(key=lambda cart: (cart.vendor.casefold(), cart.location))
     return tuple(carts)
 
 
@@ -458,8 +468,14 @@ def plan(
         for location in locations:
             forecasts.append(ForecastRow(variation, location, None, stock.get((variation, location)), None, 0))
 
+    # Only items with a vendor are ordered. The rest are still forecast above,
+    # and listed so the owner can give them a vendor.
+    unordered: dict[str, list[_PairForecast]] = defaultdict(list)
     groups: dict[tuple[str, str], list[_PairForecast]] = defaultdict(list)
     for pair in pairs:
+        if not pair.terms.vendor_name:
+            unordered[pair.variation_id].append(pair)
+            continue
         groups[(pair.variation_id, warehouse if warehouse is not None else pair.location_id)].append(pair)
 
     lines, deferred, not_sized = [], [], []
@@ -522,4 +538,28 @@ def plan(
             flags=tuple(dict.fromkeys(flags)), exact_units=decision.exact_units, cost_test=test,
         ))
     return Plan(as_of, warehouse, build_carts(lines, vendors), tuple(forecasts), tuple(no_history),
-                tuple(deferred), tuple(not_sized), stock_history is not None)
+                tuple(deferred), tuple(not_sized), stock_history is not None,
+                needs_vendor_list(unordered, sales, catalog, items, as_of, warehouse))
+
+
+def needs_vendor_list(unordered: Mapping[str, Sequence[_PairForecast]], sales: Sequence[Sale],
+                      catalog: Mapping[str, CatalogEntry], items: Mapping[str, Item], as_of: date,
+                      warehouse: str | None) -> tuple[NeedsVendor, ...]:
+    """One row per item forecast without a vendor, best sellers first."""
+    start = as_of - timedelta(days=model.HISTORY_DAYS - 1)
+    sold: dict[str, float] = defaultdict(float)
+    for sale in sales:
+        if sale.variation_id in unordered and start <= sale.day <= as_of and sale.location_id != warehouse:
+            sold[sale.variation_id] += sale.units
+    rows = []
+    for variation, members in unordered.items():
+        item = items.get(variation)
+        entry = catalog.get(variation)
+        sku, name = _name(variation, item, catalog)
+        rows.append(NeedsVendor(
+            variation_id=variation, sku=sku, gtin=(item.gtin if item else "") or (entry.gtin if entry else ""),
+            name=name, reason="vendor_blank" if item else "not_in_items_csv", units_sold=sold[variation],
+            expected_per_week=sum(member.expected / member.terms.horizon_days * 7.0 for member in members),
+        ))
+    rows.sort(key=lambda row: (-row.units_sold, row.name.casefold(), row.variation_id))
+    return tuple(rows)

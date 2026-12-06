@@ -19,6 +19,8 @@ ORDER_FIELDS = (
 )
 FORECAST_FIELDS = ("variation_id", "location", "expected_units_per_week", "on_hand",
                    "weeks_of_cover", "days_of_history", "service_level")
+NEEDS_VENDOR_FIELDS = ("variation_id", "sku", "gtin", "name", "reason", "units_sold",
+                       "expected_units_per_week")
 NO_STOCK_HISTORY_NOTE = ("No stock_history.csv: out-of-stock days count as zero demand, so items that "
                          "often run out will be under-ordered.")
 
@@ -154,6 +156,19 @@ def forecast_rows(result: planner.Plan, names: dict[str, str]):
         }
 
 
+def needs_vendor_rows(result: planner.Plan):
+    for row in result.needs_vendor:
+        yield {
+            "variation_id": row.variation_id,
+            "sku": row.sku,
+            "gtin": row.gtin,
+            "name": row.name,
+            "reason": row.reason,
+            "units_sold": _number(row.units_sold, 3),
+            "expected_units_per_week": _number(row.expected_per_week),
+        }
+
+
 def summary_lines(result: planner.Plan, names: dict[str, str], unmatched: int = 0) -> list[str]:
     if result.warehouse is None:
         mode = "one order per vendor per store"
@@ -174,7 +189,8 @@ def summary_lines(result: planner.Plan, names: dict[str, str], unmatched: int = 
         "",
         f"  Ready to place:       ${data.dollars(totals.get('ready', 0))}",
         f"  Below vendor minimum: ${data.dollars(totals.get('below_minimum', 0))}",
-        f"  Lines with no vendor:    {sum(1 for line in all_lines if line.vendor == planner.NO_VENDOR)}",
+        f"  Items that sell but have no vendor (not ordered): {len(result.needs_vendor)}"
+        + (" (listed in needs_vendor.csv)" if result.needs_vendor else ""),
         f"  Lines with no unit cost: {sum(1 for line in all_lines if line.unit_cost_cents is None)}"
         " (left out of dollar totals)",
         f"  Items not in items.csv and not sold in the last 168 days (not ordered): {len(result.no_history)}",
@@ -234,6 +250,10 @@ def run_plan(args: argparse.Namespace) -> int:
              "unit_cost": data.dollars(row.unit_cost_cents), "case_pack": row.case_pack, "gtin": row.gtin}
             for row in unmatched))
         written.append(str(unmatched_path))
+    if result.needs_vendor:
+        needs_vendor_path = args.out.with_name("needs_vendor.csv")
+        data.write_csv(needs_vendor_path, NEEDS_VENDOR_FIELDS, needs_vendor_rows(result))
+        written.append(str(needs_vendor_path))
     for line in summary_lines(result, names, len(unmatched)):
         print(line)
     print(f"\nWrote {', '.join(written)}")
