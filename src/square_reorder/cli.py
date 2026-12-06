@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import os
 import sys
+import warnings
 from datetime import date
 from pathlib import Path
 from typing import Sequence
@@ -53,6 +55,8 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     pull = commands.add_parser("pull", help="read sales, stock and catalog from Square into CSVs "
                                             "(token from the SQUARE_ACCESS_TOKEN environment variable)")
+    pull.add_argument("--prompt-token", action="store_true",
+                      help="enter the Square token privately for this pull in your own terminal")
     pull.add_argument("--out", type=Path, default=Path("data"), help="folder to write (default: data)")
     pull.add_argument("--days", type=int, default=168, help="days of sales history (default: 168)")
     pull.add_argument("--workers", type=_workers, default=square.DEFAULT_WORKERS,
@@ -88,9 +92,19 @@ def _progress(message: str) -> None:
 
 
 def run_pull(args: argparse.Namespace) -> int:
-    token = os.environ.get("SQUARE_ACCESS_TOKEN", "").strip()
+    if args.prompt_token:
+        if not sys.stdin.isatty():
+            raise data.DataError("Open your own terminal to enter the Square token privately.")
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                token = getpass.getpass("Square token (hidden; press Enter when done): ").strip()
+        except (getpass.GetPassWarning, EOFError) as exc:
+            raise data.DataError("Could not hide the token. Run pull in your own terminal.") from exc
+    else:
+        token = os.environ.get("SQUARE_ACCESS_TOKEN", "").strip()
     if not token:
-        print("Set SQUARE_ACCESS_TOKEN to a read-only Square access token first.", file=sys.stderr)
+        print("Run pull --prompt-token in your terminal, or set SQUARE_ACCESS_TOKEN.", file=sys.stderr)
         return 2
     client = square.SquareClient(token, base_url=os.environ.get("SQUARE_BASE_URL") or None)
     summary = square.pull(client, args.out, days=args.days, workers=args.workers, progress=_progress,
@@ -102,9 +116,9 @@ def run_pull(args: argparse.Namespace) -> int:
           f"{summary['stock_rows']} stock counts, {summary['stock_history_rows']} daily stock readings")
     for note in summary["notes"]:
         print(f"  note: {note}")
-    if "items.csv" in summary["written"] or "vendors.csv" in summary["written"]:
-        print("Next: fill in vendor, unit_cost and case_pack in items.csv and the terms in vendors.csv,"
-              " then run `square-reorder plan`.")
+    print(f"Review location roles in {args.out / 'locations.csv'}, the items you buy in "
+          f"{args.out / 'items.csv'}, and delivery terms in {args.out / 'vendors.csv'}.")
+    print(f'Next: square-reorder plan --data "{args.out}" --out "{args.out / "suggested_orders.csv"}"')
     return 0
 
 
@@ -175,8 +189,10 @@ def summary_lines(result: planner.Plan, names: dict[str, str], unmatched: int = 
     else:
         mode = f"one order per vendor to the warehouse, {names.get(result.warehouse, result.warehouse)}"
     lines = [f"Suggested orders as of {result.as_of.isoformat()} ({mode})", ""]
-    if not result.carts and not result.not_sized:
-        lines.append("  Nothing to order: stock covers every forecast item.")
+    if not result.carts:
+        lines.append("  No order lines were suggested for this run.")
+    if result.needs_vendor:
+        lines.append("  Add a supplier in items.csv for the products you want to reorder, then run plan again.")
     totals: dict[str, int] = {}
     for cart in result.carts:
         where = names.get(cart.location, cart.location)
@@ -187,7 +203,7 @@ def summary_lines(result: planner.Plan, names: dict[str, str], unmatched: int = 
     all_lines = [line for cart in result.carts for line in cart.lines]
     lines += [
         "",
-        f"  Ready to place:       ${data.dollars(totals.get('ready', 0))}",
+        f"  Meets vendor minimum: ${data.dollars(totals.get('ready', 0))}",
         f"  Below vendor minimum: ${data.dollars(totals.get('below_minimum', 0))}",
         f"  Items that sell but have no vendor (not ordered): {len(result.needs_vendor)}"
         + (" (listed in needs_vendor.csv)" if result.needs_vendor else ""),
@@ -201,6 +217,17 @@ def summary_lines(result: planner.Plan, names: dict[str, str], unmatched: int = 
         lines.append(f"  Items the sizing could not settle (not ordered): {len(result.not_sized)}")
         lines += [f"    {variation} at {names.get(location, location)}: {reason}"
                   for variation, location, reason in result.not_sized[:5]]
+    for flag, action in (
+        ("no_stock_count", "Check missing stock counts. The estimate uses zero for missing counts."),
+        ("negative_on_hand", "Recount negative stock. The estimate uses zero for negative counts."),
+        ("case_pack_missing", "Confirm how many units each vendor ships in a case."),
+        ("default_terms", "Confirm delivery and order timing in vendors.csv. Blank terms use 7 days."),
+    ):
+        count = sum(flag in line.flags for line in all_lines)
+        if count:
+            lines.append(f"  {count} suggested line(s): {action}")
+    if result.carts:
+        lines.append("  Before placing an order, check units, costs and deliveries already on order.")
     if unmatched:
         lines.append(f"  {unmatched} items.csv rows matched no catalog SKU or barcode "
                      "(listed in unmatched_items.csv)")
@@ -230,6 +257,12 @@ def run_plan(args: argparse.Namespace) -> int:
             raise data.DataError(f"locations.csv marks more than one warehouse: {', '.join(marked)}; "
                                  "keep one, or pick one with --warehouse")
         warehouse = marked[0] if marked else None
+    known_locations = set(names) | {s.location_id for s in sales} | {loc for _, loc in stock}
+    if warehouse and (warehouse in ignored or warehouse not in known_locations):
+        raise data.DataError("Choose a known warehouse location ID that is not marked ignore.")
+    if not any(s.location_id != warehouse for s in sales):
+        raise data.DataError("No completed sales for a selling location. Check sales.csv and the "
+                             "store, warehouse and ignore roles in locations.csv.")
     history_path = folder / "stock_history.csv"
     stock_history = data.read_stock_history(history_path) if history_path.exists() else None
     if stock_history is not None and ignored:
@@ -239,19 +272,27 @@ def run_plan(args: argparse.Namespace) -> int:
     result = planner.plan(sales, stock, catalog, items, vendors, as_of=args.as_of, warehouse=warehouse,
                           stock_history=stock_history, carrying_rate=args.carrying_rate,
                           receiving_days=args.receiving_days, transfer_days=args.transfer_days)
+    input_names = ("sales.csv", "items.csv", "stock.csv", "stock_history.csv", "catalog.csv",
+                   "vendors.csv", "locations.csv")
+    inputs = {(folder / name).resolve() for name in input_names}
+    sidecars = [args.out.with_name(name) for name in ("forecast.csv", "needs_vendor.csv", "unmatched_items.csv")]
+    destinations = [path.resolve() for path in [args.out, *sidecars]]
+    if len(set(destinations)) != len(destinations) or inputs.intersection(destinations):
+        raise data.DataError("Choose a separate orders filename, such as suggested_orders.csv. "
+                             "The requested output overlaps an input or another report.")
     data.write_csv(args.out, ORDER_FIELDS, order_rows(result, names))
     forecast_path = args.out.with_name("forecast.csv")
     data.write_csv(forecast_path, FORECAST_FIELDS, forecast_rows(result, names))
     written = [str(args.out), str(forecast_path)]
-    if unmatched:
-        unmatched_path = args.out.with_name("unmatched_items.csv")
+    unmatched_path = args.out.with_name("unmatched_items.csv")
+    if unmatched or unmatched_path.exists():
         data.write_csv(unmatched_path, data.UNMATCHED_FIELDS, (
             {"variation_id": row.variation_id, "sku": row.sku, "name": row.name, "vendor": row.vendor,
              "unit_cost": data.dollars(row.unit_cost_cents), "case_pack": row.case_pack, "gtin": row.gtin}
             for row in unmatched))
         written.append(str(unmatched_path))
-    if result.needs_vendor:
-        needs_vendor_path = args.out.with_name("needs_vendor.csv")
+    needs_vendor_path = args.out.with_name("needs_vendor.csv")
+    if result.needs_vendor or needs_vendor_path.exists():
         data.write_csv(needs_vendor_path, NEEDS_VENDOR_FIELDS, needs_vendor_rows(result))
         written.append(str(needs_vendor_path))
     for line in summary_lines(result, names, len(unmatched)):
@@ -264,7 +305,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return run_pull(args) if args.command == "pull" else run_plan(args)
-    except (data.DataError, square.SquareError, ValueError) as exc:
+    except PermissionError as exc:
+        print(f"square-reorder: cannot access {exc.filename!r}. Close any open spreadsheet and "
+              "check that you can write to the folder, then try again.", file=sys.stderr)
+        return 1
+    except (square.SquareError, ValueError, OSError) as exc:
         print(f"square-reorder: {exc}", file=sys.stderr)
         return 1
 

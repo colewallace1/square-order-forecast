@@ -22,49 +22,71 @@ out before the next delivery without tying up cash in stock that sits.
 It suits shops with one to a few dozen locations, with or without a central
 warehouse. Other point-of-sale systems work too, through your own CSV exports.
 
-> **Using a coding agent?** Point Claude Code, Codex, Cursor or similar at this
-> repo and ask it to "set up square-reorder for my store". [AGENTS.md](AGENTS.md)
-> walks it through every step, including the ones only you should do.
+## Start here if you run a shop
 
-## Try it in one minute (no Square account needed)
+Try a sample order before connecting a store. You need a computer with
+[Python 3.11 or newer](https://www.python.org/downloads/).
+
+1. [Download the project ZIP](https://github.com/colewallace1/square-reorder/archive/refs/heads/main.zip)
+   and extract it. Open a terminal in the extracted folder that contains `start.py`.
+2. On **Mac or Linux**, run `python3 start.py`. On **Windows**, open PowerShell
+   in that folder and run `py -3 start.py`.
+3. Choose **1 · Try the sample shop**. Open `data/demo/suggested_orders.csv` in
+   Excel, Numbers or another spreadsheet app. Find **Valley Dairy**. The
+   suggested order is three cases, one short of its four-case minimum. You
+   decide whether to wait or change the order. Nothing is sent.
+
+### Make your first real order
+
+Run the guide again. Choose the path that fits your shop.
+
+| Your shop | Choose | Have ready |
+| --- | --- | --- |
+| You use Square | **2 · Read from Square** | Your own [Square access token](docs/square-setup.md#get-an-access-token). Enter it at the hidden prompt in your terminal. On Windows the guide may ask you to install time zone data first. |
+| You already have exports from Square or another POS | **3 · Plan from CSVs** | Daily units sold per item per store, item-to-vendor mapping, and current stock counts. Use the [column guide](docs/data-files.md#using-your-own-csvs-instead-of-square). |
+| You already pulled Square data and want to change a supplier or check a count | **3 · Plan from CSVs** | Pick the same store folder. You can recalculate without reconnecting. |
+
+This works best for shops that replenish physical items in whole units or
+cases, with vendors delivering to each store or to one shared warehouse.
+Check weighed goods by hand. The Square importer supports stores pricing in
+dollars and cents (USD, CAD and AUD). Use a separate local folder for each
+business. A business without completed item sales needs history before it can
+use this planner.
+
+The planner treats each item assigned to a supplier as carried at every selling location.
+If your stores carry different ranges, review those lines store by store.
+
+Start with one supplier you know well. Confirm which locations sell the item,
+how many units you have, what one unit costs, how many come in a case, the
+order minimum and delivery timing. The guide gives you a chance to edit the
+files and resume later. It saves your order spreadsheet in the store folder
+and prints the path. Check the suggested cases against stock already on
+order before buying. The planner cannot see open purchase orders.
+
+**Using a coding agent?** Ask it to set up square-reorder for your store.
+[AGENTS.md](AGENTS.md) walks it through the handoff for entering credentials
+in your own terminal.
+
+### Command-line installation
+
+If you prefer the `square-reorder` command, install it from the extracted folder:
 
 ```sh
-git clone https://github.com/colewallace1/square-reorder.git && cd square-reorder
-python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -e .
-square-reorder plan --data examples/
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+square-reorder plan --data examples --out data/demo/suggested_orders.csv
 ```
 
-That plans a small made-up coffee shop with two stores and a warehouse, and
-writes `suggested_orders.csv` and `forecast.csv`:
+On Windows PowerShell, create the environment with `py -3 -m venv .venv`,
+then run `.venv\Scripts\python -m pip install -e .`. Use
+`.venv\Scripts\square-reorder.exe` for the commands below.
 
+```sh
+square-reorder pull --out data/store --prompt-token
+# Review locations.csv, items.csv and vendors.csv in data/store before planning.
+square-reorder plan --data data/store --out data/store/suggested_orders.csv
 ```
-Suggested orders as of 2026-11-08 (one order per vendor to the warehouse, Warehouse)
-
-  Ridgeline Roasters       Warehouse            3 items  $    113.40  cost_missing
-  Valley Dairy             Warehouse            2 items  $     76.80  below_minimum (short 1 cases of 4 cases)
-  ...
-```
-
-## Use it with your Square account
-
-1. **Get a token** from the Square Developer Console and put it in your
-   terminal's environment: `export SQUARE_ACCESS_TOKEN='...'`. It needs to
-   read five things: locations, items, inventory, orders and vendors.
-   [Step by step, and the exact permissions](docs/square-setup.md).
-2. **Pull** your data: `square-reorder pull --out data/`. Run it while the stores
-   are closed.
-3. **Set location roles** in `data/locations.csv`: `store`, `warehouse` (the one
-   location vendors deliver to, if you have one), or `ignore`.
-4. **Fill in your vendor terms** in `data/items.csv` (one row per item you
-   carry: vendor, unit cost, case pack; you can match by SKU or barcode and
-   paste from a vendor price list) and `data/vendors.csv` (minimum, lead time,
-   how often you order). [Column reference](docs/data-files.md#files-you-fill-in).
-5. **Plan**: `square-reorder plan --data data/`, then open
-   `data/suggested_orders.csv`.
-
-Each week after that, it's just steps 2 and 5. `pull` never overwrites your
-`items.csv` or `vendors.csv`.
 
 ## Reading the output
 

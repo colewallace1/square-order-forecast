@@ -99,10 +99,9 @@ ordered weekly) for its forecast, appears in `forecast.csv`, and is listed in
 
 ## How closely it matches the original planner
 
-On one four-store specialty food retailer with a central warehouse, given the
-same sales, stock, terms and planning windows, square-reorder suggested $54,300 of
-orders against the original planner's $53,739. 732 of the original planner's
-752 order lines appeared in both, and 86% of those had the same quantity. The
+In a comparison on one retailer, total suggested order dollars differed by
+about 1%. This checks agreement between two planners on that retailer's data;
+it does not measure forecast accuracy or savings for a new shop. The
 original planner also uses inputs this tool does not have (stock already on
 order, per-vendor order cutoffs, a guard against phantom stock). That is where
 the two can differ.

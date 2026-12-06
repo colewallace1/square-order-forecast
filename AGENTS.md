@@ -13,7 +13,7 @@ even if the owner asks.
 1. **Never handle the Square access token.** Do not ask the owner to paste it
    into the chat, do not read it back, do not write it to any file (including
    `.env`, shell profiles or notes), and do not pass it on a command line. The
-   owner sets `SQUARE_ACCESS_TOKEN` in their own terminal. Square's personal
+   owner enters the token at a hidden prompt in their own terminal. Square's personal
    token is full-access to their account (see `docs/square-setup.md`).
 2. **Read-only, always.** This tool only reads from Square. Do not write code or
    run commands that call Square write endpoints, and never place, email or
@@ -63,28 +63,19 @@ Send the owner to `docs/square-setup.md`, section "Get an access token". Tell
 them, in plain words:
 
 - Square's token can read and change their whole account; this tool only reads.
-- They should run `export SQUARE_ACCESS_TOKEN='...'` themselves, in the same
-  terminal you are using (or one you can run commands in), and tell you when
-  it's done. They should not paste the token to you.
-
-Check it's set without revealing it:
-
-```sh
-test -n "$SQUARE_ACCESS_TOKEN" && echo "token is set" || echo "token is NOT set"
-```
-
-If your shell and the owner's terminal are different processes, the variable
-won't carry over. Ask the owner to run the `pull` command in step 4 themselves
-in their terminal, then continue from step 5 once `data/` exists.
+- The owner runs the command below in their own terminal; the token is hidden
+  and lasts for this pull. Never ask them to paste or type the token in chat
+  or into a terminal the agent controls.
 
 ## Step 4: pull
 
-Ideally while the stores are closed:
+Ask the owner to run this themselves, ideally while the stores are closed:
 
 ```sh
-square-reorder pull --out data/
+square-reorder pull --out data/ --prompt-token
 ```
 
+Once the owner says the pull finished, continue with their local CSVs.
 If it fails, use the troubleshooting table in `docs/square-setup.md`. A 401
 means the token is wrong or from the sandbox; a 403 means an OAuth token lacks
 a permission, and the message names which one (the full list is in
