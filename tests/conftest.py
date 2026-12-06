@@ -210,7 +210,7 @@ def fake_square(monkeypatch):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     fake.base_url = f"http://127.0.0.1:{server.server_address[1]}"
-    from square_reorder import square
+    from square_order_forecast import square
     monkeypatch.setattr(square, "SQUARE_HOSTS", (*square.SQUARE_HOSTS, fake.base_url))
     try:
         yield fake

@@ -1,9 +1,9 @@
-"""Draw the README figures from the shared forecast math.
+"""Draw the README figures from the demand forecast.
 
     python3 docs/images/make_figures.py
 
 Writes a light and a dark SVG for each figure next to this file. The numbers
-come from square_reorder.demand_forecast, so the pictures stay true to the code.
+come from square_order_forecast.demand_forecast, so the pictures stay true to the code.
 Standard library only.
 """
 
@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from square_reorder import demand_forecast as model  # noqa: E402
+from square_order_forecast import demand_forecast as model  # noqa: E402
 
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 

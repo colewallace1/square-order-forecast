@@ -1,21 +1,16 @@
-"""Pins the copied forecast and sizing modules so any drift from the source is visible."""
+"""Regression checks for the demand distribution and its parameters."""
 
 from __future__ import annotations
 
-import hashlib
 from datetime import date, timedelta
-from pathlib import Path
 
 import pytest
 
-from square_reorder import demand_forecast as m
-
-MODULE = Path(m.__file__)
-
+from square_order_forecast import demand_forecast as m
 
 def test_model_constants_are_pinned():
-    assert m.FORECAST_VERSION == "hurdle-geometric-cycle37a.v4"
-    assert m.CALIBRATION_VERSION == "cycle39-completed-surface-2026-08-19.v1"
+    assert m.FORECAST_VERSION == "hurdle-geometric.v4"
+    assert m.CALIBRATION_VERSION == "coverage.v1"
     assert m.HISTORY_DAYS == 168
     assert m.HALF_LIFE_DAYS == 42.0
     assert (m.ROOT_DOW_PRIOR_DAYS, m.CATEGORY_PRIOR_DAYS) == (56.0, 28.0)
@@ -24,37 +19,6 @@ def test_model_constants_are_pinned():
     assert (m.TRACKER_DEADBAND, m.TRACKER_SHRINK, m.TRACKER_CAP) == (0.05, 60.0, (0.7, 1.4))
     assert (m.NO_C2, m.NO_C3, m.EPS) == ("__NO_C2__", "__NO_C3__", 1e-8)
     assert [m.service_percentile_for_horizon(d) for d in (1, 14, 15, 30)] == [0.90, 0.90, 0.95, 0.95]
-
-
-def test_copy_carries_provenance_header_then_the_verbatim_source():
-    lines = MODULE.read_bytes().splitlines(keepends=True)
-    assert lines[0].startswith(b"# Copied byte for byte from the original buying planner "
-                               b"(src/fina_coach/demand_forecast.py")
-    assert lines[1].startswith(b"# Kept identical")
-    body = b"".join(lines[3:])
-    # sha256 of the original planner's src/fina_coach/demand_forecast.py at the commit in the header.
-    assert hashlib.sha256(body).hexdigest() == SOURCE_SHA256
-
-
-SOURCE_SHA256 = "09f03996d059507d6296265db79b785d3aad68bf16fd8b12572a4da7e1850972"
-
-# sha256 of each original source file at the commit in its header.
-COPIED_SHA256 = {
-    "demand_forecast": SOURCE_SHA256,
-    "supplier_order_policy": "221cc2c149a57df5a463e9a7e39d378f20648eeb6ba5ddf1032a1abae069118e",
-    "warehouse_supply": "5b812dd605f5193aa96f867d272bdff1c60abf9f32fc955123c64270c75fd215",
-}
-
-
-@pytest.mark.parametrize("name", sorted(COPIED_SHA256))
-def test_every_copied_module_is_verbatim(name):
-    path = MODULE.with_name(f"{name}.py")
-    lines = path.read_bytes().splitlines(keepends=True)
-    assert lines[0].startswith(
-        f"# Copied byte for byte from the original buying planner (src/fina_coach/{name}.py, commit ".encode())
-    assert lines[1].startswith(b"# Kept identical")
-    assert lines[2].startswith(b"# SPA-nnn and research paths")
-    assert hashlib.sha256(b"".join(lines[3:])).hexdigest() == COPIED_SHA256[name]
 
 
 def test_compound_pmf_regression():

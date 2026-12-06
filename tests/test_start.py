@@ -44,7 +44,7 @@ def test_downloaded_guide_sample_and_csv_resume(tmp_path):
 
 def test_guide_can_refresh_previous_square_folder_after_cache_removal(tmp_path, monkeypatch, capsys):
     import runpy
-    from square_reorder import cli
+    from square_order_forecast import cli
     guide = runpy.run_path(str(ROOT / "start.py"))["start"]
     shutil.copytree(ROOT / "examples", tmp_path / "store")
     store = tmp_path / "store"

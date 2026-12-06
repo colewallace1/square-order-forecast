@@ -19,33 +19,21 @@ owners install this on ordinary laptops.
 
 | Path | What it is |
 | --- | --- |
-| `src/square_reorder/cli.py` | `pull` and `plan` commands, summary printing |
-| `src/square_reorder/square.py` | read-only Square client and the stock-history rebuild |
-| `src/square_reorder/data.py` | CSV formats, SKU and barcode matching |
-| `src/square_reorder/planner.py` | turns sales, stock and terms into forecasts and order lines |
-| `src/square_reorder/demand_forecast.py` | shared math: the demand forecast |
-| `src/square_reorder/supplier_order_policy.py` | shared math: order sizing and the case cost test |
-| `src/square_reorder/warehouse_supply.py` | shared math: warehouse-to-store simulation |
+| `src/square_order_forecast/cli.py` | `pull` and `plan` commands, summary printing |
+| `src/square_order_forecast/square.py` | read-only Square client and the stock-history rebuild |
+| `src/square_order_forecast/data.py` | CSV formats, SKU and barcode matching |
+| `src/square_order_forecast/planner.py` | turns sales, stock and terms into forecasts and order lines |
+| `src/square_order_forecast/demand_forecast.py` | the demand forecast |
+| `src/square_order_forecast/supplier_order_policy.py` | order sizing and the case cost test |
+| `src/square_order_forecast/warehouse_supply.py` | warehouse-to-store simulation |
 | `examples/` | a small made-up shop used by the tests and the quick start |
 | `docs/` | user documentation |
 | `docs/images/` | README figures; redraw with `python3 docs/images/make_figures.py` |
 
-## The shared math files
+## Changing the forecast or order sizing
 
-`demand_forecast.py`, `supplier_order_policy.py` and `warehouse_supply.py` are
-copied byte for byte from the original planner: the hosted buying planner this
-tool's math came from (see the
-[README](README.md#where-the-math-comes-from)). Keeping them identical means
-both give the same answer on the same inputs. `tests/test_forecast.py` pins
-each file's SHA-256, and fails on any edit.
-
-- Bugs in them are very welcome as issues, with a small input that shows the
-  problem. A fix lands in the original planner first and is copied here, with
-  the new hash.
-- Changes that would make this tool's numbers differ from the original
-  planner's need a discussion in an issue before a pull request.
-- Everything else (the planner glue, data loading, Square client, CLI, docs)
-  is open for ordinary pull requests.
+Include a small, made-up example showing the inputs, the expected order, and
+why the quantity should change. Run the forecast and planner regression tests.
 
 ## Rules for pull requests
 
@@ -62,5 +50,5 @@ each file's SHA-256, and fails on any edit.
 
 ## Releasing
 
-Bump `__version__` in `src/square_reorder/__init__.py` and add a section to
+Bump `__version__` in `src/square_order_forecast/__init__.py` and add a section to
 `CHANGELOG.md`.

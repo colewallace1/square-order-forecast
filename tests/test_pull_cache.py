@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from square_reorder import cli, square
+from square_order_forecast import cli, square
 from conftest import TOKEN
 from test_square import NOW, _busy_shop, _stamp, history_of, read
 

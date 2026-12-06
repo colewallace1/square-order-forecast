@@ -1,6 +1,6 @@
 # Security
 
-## How square-reorder treats your data
+## How square-order-forecast treats your data
 
 - **Your Square token** is read from a hidden prompt in your own terminal or from the
   `SQUARE_ACCESS_TOKEN` environment variable. It is never accepted as a command-line option, printed, logged, or

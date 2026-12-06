@@ -11,8 +11,8 @@ with made-up figures or a small invented example.
 
 **What you expected**
 
-**Command you ran** (e.g. `square-reorder plan --data data/ --per-store`)
+**Command you ran** (e.g. `square-order-forecast plan --data data/ --per-store`)
 
 **Output or error** (remove anything identifying your store)
 
-**Version** (`square-reorder --version`) and Python version (`python3 --version`)
+**Version** (`square-order-forecast --version`) and Python version (`python3 --version`)

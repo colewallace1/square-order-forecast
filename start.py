@@ -10,7 +10,7 @@ def start():
         print("Install Python 3.11 or newer from python.org/downloads, then run this again.")
         return 1
     sys.path.insert(0, str(ROOT / "src"))
-    from square_reorder import cli, data
+    from square_order_forecast import cli, data
 
     print("What would you like to do?\n"
           "  1  Try the sample shop (no account needed)\n"

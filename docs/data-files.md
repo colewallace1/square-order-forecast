@@ -5,7 +5,7 @@ row). You can open them in any spreadsheet app; save back as CSV.
 
 ## Files `pull` writes
 
-`square-reorder pull --out data/` writes these into `data/`:
+`square-order-forecast pull --out data/` writes these into `data/`:
 
 | File | Columns | Notes |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ nothing are written to `unmatched_items.csv` when you plan, and not planned.
 
 ## Files `plan` writes
 
-`square-reorder plan --data data/` prints a summary and writes, next to `--out`
+`square-order-forecast plan --data data/` prints a summary and writes, next to `--out`
 (default `suggested_orders.csv`):
 
 ### suggested_orders.csv
@@ -148,7 +148,7 @@ Lists items.csv rows that matched no catalog item. A subsequent successful plan 
 
 ## Using your own CSVs instead of Square
 
-Skip `pull`, put these files in a folder, and run `square-reorder plan --data that-folder/`:
+Skip `pull`, put these files in a folder, and run `square-order-forecast plan --data that-folder/`:
 
 - `sales.csv` (required). One row per item per store per day it sold; days
   with no sales need no row. Any ids work as long as they match across files.
