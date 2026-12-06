@@ -56,7 +56,7 @@ def test_plan_on_examples_uses_the_warehouse_in_locations_csv(tmp_path, capsys):
     assert [r["sku"] for r in read(tmp_path / "unmatched_items.csv")] == ["SYR-9"]
     assert "1 items.csv rows matched no catalog SKU" in printed
     assert "No stock_history.csv" not in printed
-    assert "to the warehouse, Warehouse" in printed and "Ready to place:" in printed
+    assert "to the warehouse, Warehouse" in printed and "Meets vendor minimum:" in printed
 
 
 def test_plan_per_store_on_examples(tmp_path, capsys):
@@ -174,3 +174,61 @@ def test_transfer_days_must_be_at_least_one(capsys):
     with pytest.raises(SystemExit):
         cli.main(["plan", "--data", str(EXAMPLES), "--transfer-days", "0"])
     assert "at least 1 day" in capsys.readouterr().err
+
+
+def test_plan_retry_clears_resolved_reports(tmp_path):
+    store = tmp_path / "store"
+    shutil.copytree(EXAMPLES, store)
+    args = ["plan", "--data", str(store), "--out", str(store / "suggested_orders.csv")]
+    assert cli.main(args) == 0
+    assert read(store / "unmatched_items.csv") and read(store / "needs_vendor.csv")
+    items = store / "items.csv"
+    rows = items.read_text().replace("Logo Mug,,", "Logo Mug,Paper Goods Co,").splitlines()
+    items.write_text("\n".join(row for row in rows if "Vanilla Syrup" not in row) + "\n")
+    assert cli.main(args) == 0
+    assert read(store / "unmatched_items.csv") == read(store / "needs_vendor.csv") == []
+
+
+@pytest.mark.parametrize("filename", ["sales.csv", "items.csv", "forecast.csv", "needs_vendor.csv"])
+def test_plan_cannot_overwrite_input_or_sidecar(tmp_path, capsys, filename):
+    store = tmp_path / "store"
+    shutil.copytree(EXAMPLES, store)
+    before = {p.name: p.read_bytes() for p in store.iterdir()}
+    assert cli.main(["plan", "--data", str(store), "--out", str(store / filename)]) == 1
+    assert "overlaps" in capsys.readouterr().err
+    assert {p.name: p.read_bytes() for p in store.iterdir()} == before
+
+
+def test_no_vendor_is_actionable(tmp_path, capsys):
+    (tmp_path / "sales.csv").write_text("date,location_id,variation_id,units\n2026-11-12,S1,I1,2\n")
+    (tmp_path / "items.csv").write_text("variation_id,sku,name,vendor,unit_cost,case_pack\nI1,,Mug,,,\n")
+    assert cli.main(["plan", "--data", str(tmp_path), "--out", str(tmp_path / "orders.csv")]) == 0
+    message = capsys.readouterr().out
+    assert "Add a supplier" in message and "stock covers" not in message
+
+
+def test_missing_part_of_warehouse_inventory_is_visible(tmp_path):
+    args = ["plan", "--data", str(EXAMPLES), "--out", str(tmp_path / "orders.csv")]
+    assert cli.main(args) == 0
+    line = next(row for row in read(tmp_path / "orders.csv") if row["variation_id"] == "V5")
+    assert line["on_hand"] == "" and "no_stock_count" in line["flags"]
+    forecast = next(row for row in read(tmp_path / "forecast.csv")
+                    if row["variation_id"] == "V5" and row["location"] == "Uptown")
+    assert forecast["weeks_of_cover"] == ""
+
+
+def test_prompted_pull_through_first_order(fake_square, tmp_path, monkeypatch, capsys):
+    now = datetime.now(timezone.utc)
+    fake_square.orders = [{"id": "o1", "location_id": "L1", "state": "COMPLETED",
+                           "closed_at": (now - timedelta(days=2)).isoformat(),
+                           "line_items": [{"catalog_object_id": "V1", "quantity": "6"}]}]
+    monkeypatch.setenv("SQUARE_BASE_URL", fake_square.base_url)
+    monkeypatch.delenv("SQUARE_ACCESS_TOKEN", raising=False)
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt: TOKEN)
+    assert cli.main(["pull", "--prompt-token", "--out", str(tmp_path)]) == 0
+    assert cli.main(["plan", "--data", str(tmp_path), "--out", str(tmp_path / "orders.csv")]) == 0
+    assert read(tmp_path / "orders.csv")
+    captured = capsys.readouterr()
+    assert TOKEN not in captured.out + captured.err
+    assert all(TOKEN not in p.read_text() for p in tmp_path.rglob("*") if p.is_file())

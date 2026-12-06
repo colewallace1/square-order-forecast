@@ -102,7 +102,7 @@ per vendor at the warehouse. Only items with a vendor appear here.
 | cart_status | `ready` (meets the minimum, or the vendor has none), `below_minimum` (`cart_gap` says how far short), `no_minimum_on_file`, `cost_missing` (dollar minimum but a line has no unit cost), or `case_pack_missing` (case minimum but a line has no case pack). |
 | cart_total, cart_minimum, cart_gap | Dollars for lines with a known cost; the minimum; the shortfall. |
 | variation_id, sku, name | The item. |
-| on_hand | Stock at the store; in warehouse mode, the warehouse and stores together. |
+| on_hand | Stock at the store; in warehouse mode, the warehouse and stores together. Blank when a required count is unknown. |
 | expected_units | Average demand over the item's horizon (all stores in warehouse mode). |
 | target_units | The demand the horizon must cover at the service level. |
 | service_level, horizon_days | See [how it works](how-it-works.md). |
@@ -132,7 +132,7 @@ in stock for this item).
 
 ### needs_vendor.csv
 
-Written only when some items sell but have no vendor. One row per item, best
+Lists items that sell but have no vendor. A subsequent successful plan clears resolved rows. One row per item, best
 sellers first. These items are forecast but not ordered.
 
 | Column | Meaning |
@@ -144,7 +144,7 @@ sellers first. These items are forecast but not ordered.
 
 ### unmatched_items.csv
 
-Written only when some items.csv rows matched no catalog item.
+Lists items.csv rows that matched no catalog item. A subsequent successful plan clears resolved rows.
 
 ## Using your own CSVs instead of Square
 

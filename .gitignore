@@ -12,3 +12,15 @@ forecast.csv
 unmatched_items.csv
 needs_vendor.csv
 ci_orders.csv
+# Local Square exports can also be kept in a custom store folder.
+pull_cache/
+catalog.csv
+items.csv
+locations.csv
+sales.csv
+stock.csv
+stock_history.csv
+vendors.csv
+!examples/*.csv
+.env
+.env.*

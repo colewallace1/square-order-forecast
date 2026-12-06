@@ -448,7 +448,7 @@ def _client_with(replies):
             return status, reply_headers, b'{"errors": [{"code": "X", "detail": "no"}]}'
         return 200, {}, b'{"locations": []}'
 
-    client = square.SquareClient(TOKEN, base_url="http://fake", transport=transport, sleep=sleeps.append)
+    client = square.SquareClient(TOKEN, transport=transport, sleep=sleeps.append)
     return client, calls, sleeps
 
 
@@ -472,3 +472,42 @@ def test_retry_after_is_honoured_and_other_4xx_fail_at_once():
     with pytest.raises(square.SquareError):
         client.request("GET", "/v2/locations")
     assert len(calls) == 1 and sleeps == []
+
+
+def test_client_accepts_only_square_hosts():
+    for url in square.SQUARE_HOSTS:
+        assert square.SquareClient(TOKEN, base_url=url).base_url == url
+    with pytest.raises(square.SquareError, match="production or sandbox"):
+        square.SquareClient(TOKEN, base_url="https://example.org")
+
+
+@pytest.mark.parametrize("raw", [b"", b"invalid response", b"[]"])
+def test_unreadable_response_cannot_be_used_as_zero_data(raw):
+    client = square.SquareClient(TOKEN, transport=lambda *args: (200, {}, raw))
+    with pytest.raises(square.SquareError, match="unreadable"):
+        client.locations()
+
+
+def test_different_shop_cannot_overwrite_existing_pull(fake_square, tmp_path):
+    locations = tmp_path / "locations.csv"
+    locations.write_text("location_id,role\nOLD,store\n")
+    before = locations.read_bytes()
+    with pytest.raises(square.SquareError, match="empty --out"):
+        pull(fake_square, tmp_path, full=True)
+    assert locations.read_bytes() == before and list(tmp_path.iterdir()) == [locations]
+
+
+def test_repeat_pull_ignores_a_newly_closed_store(fake_square, tmp_path):
+    pull(fake_square, tmp_path)
+    original = fake_square.handle
+
+    def handle(method, path, headers, body):
+        status, payload = original(method, path, headers, body)
+        if path == "/v2/locations":
+            payload["locations"][1]["status"] = "INACTIVE"
+        return status, payload
+
+    fake_square.handle = handle
+    pull(fake_square, tmp_path)
+    roles = {row["location_id"]: row["role"] for row in read(tmp_path / "locations.csv")}
+    assert roles == {"L1": "store", "L2": "ignore"}

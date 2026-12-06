@@ -27,6 +27,7 @@ from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, Mapping, NamedTuple, Sequence, TypeVar
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -35,6 +36,7 @@ from . import data
 
 SQUARE_VERSION = "2026-08-19"  # pinned to match the original planner's Square connector
 DEFAULT_BASE_URL = "https://connect.squareup.com"
+SQUARE_HOSTS = (DEFAULT_BASE_URL, "https://connect.squareupsandbox.com")
 SKIPPED_LINE_TYPES = {"CUSTOM_AMOUNT", "GIFT_CARD"}
 # Square documents TRANSFER as not accepted in this filter; transfer bodies that
 # come back anyway are still read.
@@ -86,11 +88,23 @@ class SquareError(RuntimeError):
         self.status = status
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # An authenticated API read must finish at its original address.
+
+
+@lru_cache(maxsize=1)
+def _square_opener():
+    # Building an HTTPS handler loads the OS trust store. Reuse it across all
+    # pages of a pull, as urllib's default opener does.
+    return urllib.request.build_opener(_NoRedirect)
+
+
 def urllib_transport(method: str, url: str, headers: Mapping[str, str], body: bytes | None,
                      timeout: float) -> tuple[int, Mapping[str, str], bytes]:
     request = urllib.request.Request(url, data=body, headers=dict(headers), method=method)
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _square_opener().open(request, timeout=timeout) as response:
             return response.status, dict(response.headers), response.read()
     except urllib.error.HTTPError as exc:
         return exc.code, dict(exc.headers or {}), exc.read()
@@ -102,8 +116,10 @@ class SquareClient:
                  timeout: float = 60.0) -> None:
         if not token:
             raise SquareError("SQUARE_ACCESS_TOKEN is not set")
-        self._token = token
         self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
+        if self.base_url not in SQUARE_HOSTS:
+            raise SquareError("SQUARE_BASE_URL must be the HTTPS Square production or sandbox address.")
+        self._token = token
         self._transport = transport
         self._sleep = sleep
         self._max_attempts = max_attempts
@@ -143,13 +159,15 @@ class SquareClient:
                 self._sleep(max(delay, _backoff(attempt)))
                 continue
             try:
-                parsed = json.loads(raw or b"{}")
-            except json.JSONDecodeError:
-                parsed = {}
+                parsed = json.loads(raw)
+            except (UnicodeError, ValueError):
+                parsed = None
             if not isinstance(parsed, dict):
+                if 200 <= status < 300:
+                    raise SquareError(f"Square returned unreadable data for {method} {path}. Retry the pull.")
                 parsed = {}
             errors = parsed.get("errors") or []
-            if status >= 400 or errors:
+            if not 200 <= status < 300 or errors:
                 codes = ", ".join(
                     f"{e.get('code')}: {e.get('detail')}" for e in errors if isinstance(e, Mapping)
                 ) or "no error detail"
@@ -160,7 +178,8 @@ class SquareClient:
                 elif status == 401:
                     hint = (". Square did not accept the token: it is wrong, expired or revoked, "
                             "or a sandbox token used against production (see docs/square-setup.md)")
-                raise SquareError(f"Square {method} {path} failed (HTTP {status}): {codes}{hint}", status)
+                message = f"Square {method} {path} failed (HTTP {status}): {codes}{hint}"
+                raise SquareError(message.replace(self._token, "[redacted]"), status)
             return parsed
         raise AssertionError("unreachable")
 
@@ -833,6 +852,8 @@ def pull(client: SquareClient, out_dir: Path, *, days: int = 168, now: datetime 
     closed from ``ORDERS_OVERLAP`` before it are read, and merged with what
     was kept; ``full`` (or a reason found here) reads everything instead.
     """
+    if days < 1:
+        raise ValueError("--days must be at least 1")
     if not 1 <= workers <= MAX_WORKERS:
         raise ValueError(f"workers must be from 1 to {MAX_WORKERS}")
     report: Progress = progress or (lambda message: None)
@@ -840,10 +861,22 @@ def pull(client: SquareClient, out_dir: Path, *, days: int = 168, now: datetime 
     last, why_full = (None, "you asked for --full") if full else read_last_pull(out_dir)
     report("Reading locations and the item catalog from Square...")
     locations = client.locations()
+    if not locations:
+        raise SquareError("Square returned no locations. Check that the token belongs to your store.")
+    currencies = {loc["currency"] for loc in locations if loc.get("currency")}
+    if len(currencies) > 1 or currencies - {"USD", "CAD", "AUD"}:
+        raise SquareError("The planner requires one dollar-and-cent currency (USD, CAD or AUD). "
+                          "Check the currencies of your Square locations. No files were written.")
     zones = {str(loc["id"]): _zone(str(loc.get("timezone") or "")) for loc in locations}
     time_zones = {str(loc["id"]): str(loc.get("timezone") or "") for loc in locations}
     location_ids = sorted(zones)
     _, roles = data.read_locations(out_dir / "locations.csv")  # keep the roles you set
+    if roles and set(roles).isdisjoint(location_ids):
+        raise SquareError("The locations in this folder do not match this Square account. "
+                          "Choose an empty --out folder for a different shop.")
+    for loc in locations:
+        if loc.get("status") == "INACTIVE":
+            roles[str(loc["id"])] = "ignore"
     today = {location: now.astimezone(zone).date() for location, zone in zones.items()}
 
     def keep(location: str, day: date) -> bool:

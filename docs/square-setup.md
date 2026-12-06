@@ -56,7 +56,7 @@ Square's personal access token is full-access: it can read and change
 everything in your Square account, and Square does not offer a read-only
 version of it. square-reorder only reads with it, but treat it like a password:
 
-- Keep it in an environment variable in your own terminal, as below. Never put
+- Enter it at the hidden prompt in your own terminal, as described below. Never put
   it in a file in this folder, an email, a chat, or a support issue.
 - If it leaks, replace it from the same Credentials page.
 
@@ -71,21 +71,14 @@ square-reorder accepts such a token the same way as a personal one.
 
 ## Give it to square-reorder
 
-In the terminal where you will run `pull`:
+Run `python3 start.py` (`py -3 start.py` on Windows) and choose **2**, or use
+the installed command, `square-reorder pull --out data/store --prompt-token`.
+Paste your token into the hidden prompt in **your own terminal** and press
+Enter. Nothing appears as you type. The token lasts for that pull. An agent
+helping with setup can resume once your store files exist.
 
-```sh
-export SQUARE_ACCESS_TOKEN='paste the token here'
-```
-
-On Windows PowerShell:
-
-```powershell
-$env:SQUARE_ACCESS_TOKEN = 'paste the token here'
-```
-
-The token is read only from that environment variable. It is never accepted as
-a command-line option, never printed, and never written to any file. It lasts
-until you close that terminal.
+For unattended pulls, supply `SQUARE_ACCESS_TOKEN` through your existing
+secret manager. Keep token values out of shell commands and terminal history.
 
 To try Square's sandbox instead, also set
 `SQUARE_BASE_URL=https://connect.squareupsandbox.com` and use the sandbox token.
@@ -93,7 +86,7 @@ To try Square's sandbox instead, also set
 ## Pull
 
 ```sh
-square-reorder pull --out data/
+square-reorder pull --out data/ --prompt-token
 ```
 
 How long it takes depends on how many items and sales you have. Square sends
@@ -141,7 +134,7 @@ Then open `data/locations.csv` and set each location's `role`: `store`,
 `warehouse` for the one location that receives vendor deliveries and supplies
 the stores (if you have one), or `ignore` for locations that shouldn't be
 planned (a gift-basket counter, an event pop-up, a closed store). `pull` keeps
-your roles next time.
+your roles next time for active locations. A location that Square marks inactive changes to `ignore`.
 
 ## The Square API calls it makes
 
@@ -160,7 +153,7 @@ For developers checking what the tool does. All are reads.
 
 | Message | What to do |
 | --- | --- |
-| `Set SQUARE_ACCESS_TOKEN...` | The variable isn't set in this terminal. Run the `export` line again. |
+| `Run pull --prompt-token...` | Run the command again with `--prompt-token` in your own terminal. |
 | `401` / `UNAUTHORIZED` | The token is wrong, revoked, or a sandbox token used against production. Copy it again from **Production**. |
 | `403` / "it needs Square's ... permission" | An OAuth token is missing the permission the message names. Approve the app again with [all five permissions](#what-it-needs-access-to). |
 | `429` | Square is rate limiting; `pull` waits and retries, up to 8 tries per request. If it still fails, wait a minute and run it again with a lower `--workers` (see [Pull](#pull)). |

@@ -458,7 +458,7 @@ def plan(
     for pair in pairs:
         per_week = pair.expected / pair.terms.horizon_days * 7.0
         on_hand = stock.get((pair.variation_id, pair.location_id))
-        cover = max(on_hand or 0.0, 0.0) / per_week if per_week > 0 else None
+        cover = max(on_hand or 0.0, 0.0) / per_week if on_hand is not None and per_week > 0 else None
         forecasts.append(ForecastRow(pair.variation_id, pair.location_id, per_week, on_hand,
                                      cover, pair.history_days, pair.service))
     known = set(items) | set(catalog) | {v for v, _ in stock}
@@ -487,13 +487,15 @@ def plan(
         inputs = cost_inputs(item, entry, carrying_rate, declines.get(variation, (0.0, None)))
         if warehouse is not None:
             warehouse_units = max(int(math.floor(stock.get((variation, warehouse), 0.0))), 0)
-            counts = [units for (v, loc), units in stock.items()
-                      if v == variation and (loc == warehouse or loc in {m.location_id for m in members})]
-            on_hand = sum(counts) if counts else None
+            locations = {warehouse, *(m.location_id for m in members)}
+            counts = [stock[(variation, loc)] for loc in locations if (variation, loc) in stock]
+            missing_count = len(counts) != len(locations)
+            on_hand = None if missing_count else sum(counts)
             negative = any(units < 0 for units in counts)
         else:
             warehouse_units = 0
             on_hand = stock.get((variation, location))
+            missing_count = on_hand is None
             negative = on_hand is not None and on_hand < 0
         try:
             decision = size_supplier_quantity(
@@ -515,9 +517,9 @@ def plan(
                 deferred.append((variation, location))
             continue
         flags = list(terms.flags)
-        if on_hand is None:
+        if missing_count:
             flags.append("no_stock_count")
-        elif negative:
+        if negative:
             flags.append("negative_on_hand")
         if item is None or item.case_pack is None:
             flags.append("case_pack_missing")

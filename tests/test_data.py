@@ -76,3 +76,13 @@ def test_stock_history_reads_dates(tmp_path):
     path.write_text("date,location_id,variation_id,on_hand\n2026-11-01,L1,V1,3\n2026-11-01,L1,V1,1.5\n")
     from datetime import date
     assert data.read_stock_history(path) == {("V1", "L1", date(2026, 11, 1)): 4.5}
+
+
+def test_invalid_export_rows_name_the_file_and_line(tmp_path):
+    import pytest
+    path = tmp_path / "sales.csv"
+    for row, message in (("2026-11-12,,A,1", "location_id"), ("2026-11-12,S,A,1,5", "too many columns"),
+                         ("2026-11-12,S,A,NaN", "units is not a number")):
+        path.write_text("date,location_id,variation_id,units\n" + row + "\n")
+        with pytest.raises(data.DataError, match=message):
+            data.read_sales(path)

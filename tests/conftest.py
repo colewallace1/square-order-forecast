@@ -178,7 +178,7 @@ class FakeSquare:
 
 
 @pytest.fixture
-def fake_square():
+def fake_square(monkeypatch):
     fake = FakeSquare()
 
     class Handler(BaseHTTPRequestHandler):
@@ -210,6 +210,8 @@ def fake_square():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     fake.base_url = f"http://127.0.0.1:{server.server_address[1]}"
+    from square_reorder import square
+    monkeypatch.setattr(square, "SQUARE_HOSTS", (*square.SQUARE_HOSTS, fake.base_url))
     try:
         yield fake
     finally:

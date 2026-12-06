@@ -8,6 +8,7 @@ does not matter.
 from __future__ import annotations
 
 import csv
+import math
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -84,7 +85,12 @@ def to_cents(text: str) -> int | None:
         value = Decimal(cleaned)
     except InvalidOperation as exc:
         raise DataError(f"not a money amount: {text!r}") from exc
-    return int((value * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    if not value.is_finite() or value < 0:
+        raise DataError(f"expected a finite, nonnegative money amount: {text!r}")
+    try:
+        return int((value * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    except InvalidOperation as exc:
+        raise DataError(f"money amount is too large: {text!r}") from exc
 
 
 def dollars(cents: int | None) -> str:
@@ -121,20 +127,41 @@ def read_csv(path: Path, required: Sequence[str]) -> list[dict[str, str]]:
     if not path.exists():
         raise DataError(f"missing file: {path}")
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        reader = csv.DictReader(handle)
-        header = [name.strip() for name in reader.fieldnames or []]
+        reader = csv.DictReader(handle, strict=True)
+        try:
+            header = [name.strip() for name in reader.fieldnames or []]
+        except csv.Error as exc:
+            raise DataError(f"{path.name}: invalid CSV header ({exc})") from exc
         missing = [name for name in required if name not in header]
         if missing:
             raise DataError(f"{path.name} is missing column(s): {', '.join(missing)}")
+        if len(set(header)) != len(header):
+            raise DataError(f"{path.name}: use each column name only once")
+        required_ids = {"location_id", "variation_id"}.intersection(required)
+        if tuple(required) == ITEMS_FIELDS:  # Vendor sheets can identify an item by SKU or barcode.
+            required_ids.discard("variation_id")
         rows = []
-        for raw in reader:
-            rows.append({(k or "").strip(): (v or "").strip() for k, v in raw.items() if k})
+        try:
+            for raw in reader:
+                if None in raw:
+                    raise DataError(f"{path.name}, row {reader.line_num}: too many columns. "
+                                    "Save the file as CSV with commas inside quoted fields.")
+                row = {k.strip(): (v or "").strip() for k, v in raw.items() if k}
+                for key in sorted(required_ids):
+                    if not row.get(key):
+                        raise DataError(f"{path.name}, row {reader.line_num}: enter a {key}")
+                rows.append(row)
+        except csv.Error as exc:
+            raise DataError(f"{path.name}, row {reader.line_num}: invalid CSV ({exc})") from exc
         return rows
 
 
 def _number(text: str, path: Path, column: str) -> float:
     try:
-        return float(Decimal(text))
+        value = float(Decimal(text))
+        if not math.isfinite(value):
+            raise ValueError
+        return value
     except (InvalidOperation, ValueError) as exc:
         raise DataError(f"{path.name}: {column} is not a number: {text!r}") from exc
 
@@ -296,6 +323,8 @@ def read_vendors(path: Path) -> dict[str, Vendor]:
             minimum = Decimal(minimum_text) if minimum_text else None
         except InvalidOperation as exc:
             raise DataError(f"{path.name}: minimum is not a number: {row['minimum']!r}") from exc
+        if minimum is not None and not minimum.is_finite():
+            raise DataError(f"{path.name}: minimum must be a finite number")
         if minimum is not None and minimum < 0:
             raise DataError(f"{path.name}: minimum cannot be negative: {row['minimum']!r}")
         vendors[row["vendor"]] = Vendor(
