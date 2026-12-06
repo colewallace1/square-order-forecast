@@ -27,6 +27,7 @@ from collections import defaultdict
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, Mapping, NamedTuple, Sequence, TypeVar
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -92,11 +93,18 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None  # An authenticated API read must finish at its original address.
 
 
+@lru_cache(maxsize=1)
+def _square_opener():
+    # Building an HTTPS handler loads the OS trust store. Reuse it across all
+    # pages of a pull, as urllib's default opener does.
+    return urllib.request.build_opener(_NoRedirect)
+
+
 def urllib_transport(method: str, url: str, headers: Mapping[str, str], body: bytes | None,
                      timeout: float) -> tuple[int, Mapping[str, str], bytes]:
     request = urllib.request.Request(url, data=body, headers=dict(headers), method=method)
     try:
-        with urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout) as response:
+        with _square_opener().open(request, timeout=timeout) as response:
             return response.status, dict(response.headers), response.read()
     except urllib.error.HTTPError as exc:
         return exc.code, dict(exc.headers or {}), exc.read()
