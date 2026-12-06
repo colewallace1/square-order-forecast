@@ -43,9 +43,12 @@ def start():
         if not (folder / "pull_cache").is_dir() and any(
             (folder / name).exists() for name in ("sales.csv", "stock.csv", "catalog.csv", "stock_history.csv")
         ):
-            print("This folder already has exports. Choose 3 to plan from them, or choose an empty "
-                  "folder for Square so those files are preserved.")
-            return 1
+            print("This folder already contains exports, but has no saved Square pull cache. "
+                  "A full pull replaces sales, stock, stock history, catalog and the location list. "
+                  "It keeps your item and vendor terms. To keep these exports, choose 3 or use a new folder.")
+            if input("Type REFRESH to replace these exports with this shop's Square data: ").strip() != "REFRESH":
+                print("Your existing files were kept.")
+                return 0
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
         try:
             ZoneInfo("UTC")

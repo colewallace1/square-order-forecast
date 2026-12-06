@@ -40,3 +40,20 @@ def test_downloaded_guide_sample_and_csv_resume(tmp_path):
     assert "Starter headers are ready" in run(f"3\n{new_store}\ny\n")
     assert (new_store / "items.csv").read_bytes() == original
     assert (new_store / "sales.csv").read_text().strip() == "date,location_id,variation_id,units"
+
+
+def test_guide_can_refresh_previous_square_folder_after_cache_removal(tmp_path, monkeypatch, capsys):
+    import runpy
+    from square_reorder import cli
+    guide = runpy.run_path(str(ROOT / "start.py"))["start"]
+    shutil.copytree(ROOT / "examples", tmp_path / "store")
+    store = tmp_path / "store"
+    calls = []
+    monkeypatch.setattr(cli, "main", lambda args: calls.append(args) or 0)
+    answers = iter(["2", str(store), ""])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert guide() == 0 and calls == []
+    assert "existing files were kept" in capsys.readouterr().out
+    answers = iter(["2", str(store), "REFRESH", "", "q"])
+    assert guide() == 0
+    assert calls == [["pull", "--out", str(store), "--prompt-token"]]
