@@ -9,8 +9,8 @@ whole cases, checked against each vendor's minimum, and sized so you don't run
 out before the next delivery without tying up cash in stock that sits.
 
 - **Read-only.** It never places an order or changes anything in Square.
-- **Runs on your computer.** Your sales data and Square token never leave it;
-  the only network calls go to Square.
+- **Runs on your computer.** The tool sends your token only to Square. It saves
+  sales, stock and suggested orders in files on your computer.
 - **No dependencies.** Python 3.11+ and nothing else (on Windows, pip also
   adds Python's time zone data).
 - **The same math as a production planner.** The forecast and order sizing
