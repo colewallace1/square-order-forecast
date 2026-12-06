@@ -56,7 +56,7 @@ Square's personal access token is full-access: it can read and change
 everything in your Square account, and Square does not offer a read-only
 version of it. square-reorder only reads with it, but treat it like a password:
 
-- Keep it in an environment variable in your own terminal, as below. Never put
+- Enter it at the hidden prompt in your own terminal, as described below. Never put
   it in a file in this folder, an email, a chat, or a support issue.
 - If it leaks, replace it from the same Credentials page.
 
@@ -86,7 +86,7 @@ To try Square's sandbox instead, also set
 ## Pull
 
 ```sh
-square-reorder pull --out data/
+square-reorder pull --out data/ --prompt-token
 ```
 
 How long it takes depends on how many items and sales you have. Square sends
@@ -134,7 +134,7 @@ Then open `data/locations.csv` and set each location's `role`: `store`,
 `warehouse` for the one location that receives vendor deliveries and supplies
 the stores (if you have one), or `ignore` for locations that shouldn't be
 planned (a gift-basket counter, an event pop-up, a closed store). `pull` keeps
-your roles next time.
+your roles next time for active locations. A location that Square marks inactive changes to `ignore`.
 
 ## The Square API calls it makes
 

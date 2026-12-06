@@ -868,7 +868,7 @@ def pull(client: SquareClient, out_dir: Path, *, days: int = 168, now: datetime 
                           "Choose an empty --out folder for a different shop.")
     for loc in locations:
         if loc.get("status") == "INACTIVE":
-            roles.setdefault(str(loc["id"]), "ignore")
+            roles[str(loc["id"])] = "ignore"
     today = {location: now.astimezone(zone).date() for location, zone in zones.items()}
 
     def keep(location: str, day: date) -> bool:

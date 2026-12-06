@@ -127,14 +127,32 @@ def read_csv(path: Path, required: Sequence[str]) -> list[dict[str, str]]:
     if not path.exists():
         raise DataError(f"missing file: {path}")
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        reader = csv.DictReader(handle)
-        header = [name.strip() for name in reader.fieldnames or []]
+        reader = csv.DictReader(handle, strict=True)
+        try:
+            header = [name.strip() for name in reader.fieldnames or []]
+        except csv.Error as exc:
+            raise DataError(f"{path.name}: invalid CSV header ({exc})") from exc
         missing = [name for name in required if name not in header]
         if missing:
             raise DataError(f"{path.name} is missing column(s): {', '.join(missing)}")
+        if len(set(header)) != len(header):
+            raise DataError(f"{path.name}: use each column name only once")
+        required_ids = {"location_id", "variation_id"}.intersection(required)
+        if tuple(required) == ITEMS_FIELDS:  # Vendor sheets can identify an item by SKU or barcode.
+            required_ids.discard("variation_id")
         rows = []
-        for raw in reader:
-            rows.append({(k or "").strip(): (v or "").strip() for k, v in raw.items() if k})
+        try:
+            for raw in reader:
+                if None in raw:
+                    raise DataError(f"{path.name}, row {reader.line_num}: too many columns. "
+                                    "Save the file as CSV with commas inside quoted fields.")
+                row = {k.strip(): (v or "").strip() for k, v in raw.items() if k}
+                for key in sorted(required_ids):
+                    if not row.get(key):
+                        raise DataError(f"{path.name}, row {reader.line_num}: enter a {key}")
+                rows.append(row)
+        except csv.Error as exc:
+            raise DataError(f"{path.name}, row {reader.line_num}: invalid CSV ({exc})") from exc
         return rows
 
 

@@ -10,7 +10,7 @@ def start():
         print("Install Python 3.11 or newer from python.org/downloads, then run this again.")
         return 1
     sys.path.insert(0, str(ROOT / "src"))
-    from square_reorder import cli
+    from square_reorder import cli, data
 
     print("What would you like to do?\n"
           "  1  Try the sample shop (no account needed)\n"
@@ -40,13 +40,24 @@ def start():
         print("Choose a separate store folder. The sample shop has its own data.")
         return 1
     if choice == "2":
+        if not (folder / "pull_cache").is_dir() and any(
+            (folder / name).exists() for name in ("sales.csv", "stock.csv", "catalog.csv", "stock_history.csv")
+        ):
+            print("This folder already has exports. Choose 3 to plan from them, or choose an empty "
+                  "folder for Square so those files are preserved.")
+            return 1
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
         try:
             ZoneInfo("UTC")
         except ZoneInfoNotFoundError:
-            print(f'Time zone data is needed for Square. Run "{sys.executable}" -m pip install tzdata, '
+            python = "py -3" if sys.platform == "win32" else "python3"
+            print(f"Time zone data is needed for Square. Run {python} -m pip install tzdata, "
                   "then open this guide again.")
             return 1
+        print("The first pull can take a while. Run it when the stores are closed, so sales and "
+              "counts stay aligned while Square is being read.")
+        if input("Press Enter to connect now, or type Q to come back later: ").strip():
+            return 0
         print("In your own Square Developer Console, open your app, then Credentials > Production.\n"
               "Your personal token has full account access. This tool only reads. Enter the token "
               "at the hidden prompt on your own terminal. See docs/square-setup.md for scoped OAuth.")
@@ -54,6 +65,21 @@ def start():
         if rc:
             return rc
     if not all((folder / name).is_file() for name in ("sales.csv", "items.csv")):
+        import csv
+        print(f"Your exports need the column names in docs/data-files.md. "
+              f"The store folder is {folder}.")
+        if input("Create missing blank CSV templates here? [y/N] ").strip().lower() in ("y", "yes"):
+            folder.mkdir(parents=True, exist_ok=True)
+            for name, fields in (("sales.csv", data.SALES_FIELDS), ("items.csv", (*data.ITEMS_FIELDS, "gtin")),
+                                 ("stock.csv", data.STOCK_FIELDS), ("vendors.csv", data.VENDORS_FIELDS)):
+                try:
+                    with (folder / name).open("x", newline="", encoding="utf-8") as handle:
+                        csv.writer(handle).writerow(fields)
+                except FileExistsError:
+                    continue  # Keep every existing export or owner edit intact.
+            print("Starter headers are ready. Fill them with your own sales, stock and vendor terms.")
+            print("Keep SKU and barcode columns as text in your spreadsheet so leading zeros survive.")
+            return 0
         print(f"To plan from your exports, put sales.csv and items.csv in {folder}. "
               "Add stock.csv for counts and vendors.csv for delivery terms.\n"
               f"See {ROOT / 'docs' / 'data-files.md'} for columns. Then run this guide and choose 3.")
@@ -61,6 +87,7 @@ def start():
     print(f"Before your first order, open the CSVs in {folder}:\n"
           "  locations.csv (if present): choose store, warehouse or ignore for each location.\n"
           "  items.csv: keep the items you buy; check supplier, cost per unit and units per case.\n"
+          "  Each listed item with a supplier is planned at every selling location.\n"
           "  vendors.csv: check each supplier's minimum, days to deliver and days between orders.\n"
           "Have your latest stock counts and any outstanding purchase orders handy. "
           "Save and close your spreadsheets before continuing.")
@@ -78,6 +105,9 @@ def start():
 if __name__ == "__main__":
     try:
         sys.exit(start())
+    except OSError as exc:
+        print(f"Could not open the store folder or file: {exc}. Choose a writable local folder.")
+        sys.exit(1)
     except (EOFError, KeyboardInterrupt):
         print("\nSetup stopped. Run this guide again when ready.")
         sys.exit(1)

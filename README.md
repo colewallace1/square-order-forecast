@@ -28,7 +28,10 @@ Try a sample order before connecting a store. You need a computer with
 [Python 3.11 or newer](https://www.python.org/downloads/).
 
 1. [Download the project ZIP](https://github.com/colewallace1/square-reorder/archive/refs/heads/main.zip)
-   and extract it. Open a terminal in the extracted folder that contains `start.py`.
+   and extract it. On a Mac, right-click the extracted folder in Finder and
+   select **New Terminal at Folder** under Services. On Windows, open that
+   folder in File Explorer, type `powershell` in the address bar and press
+   Enter. The folder should contain `start.py`.
 2. On **Mac or Linux**, run `python3 start.py`. On **Windows**, open PowerShell
    in that folder and run `py -3 start.py`.
 3. Choose **1 · Try the sample shop**. Open `data/demo/suggested_orders.csv` in
@@ -43,7 +46,7 @@ Run the guide again. Choose the path that fits your shop.
 | Your shop | Choose | Have ready |
 | --- | --- | --- |
 | You use Square | **2 · Read from Square** | Your own [Square access token](docs/square-setup.md#get-an-access-token). Enter it at the hidden prompt in your terminal. On Windows the guide may ask you to install time zone data first. |
-| You already have exports from Square or another POS | **3 · Plan from CSVs** | Daily units sold per item per store, item-to-vendor mapping, and current stock counts. Use the [column guide](docs/data-files.md#using-your-own-csvs-instead-of-square). |
+| You already have exports from Square or another POS | **3 · Plan from CSVs** | Daily units sold per item per store, item-to-vendor mapping, and current stock counts. Choose a new folder to create blank templates, or use existing files with the [documented columns](docs/data-files.md#using-your-own-csvs-instead-of-square). |
 | You already pulled Square data and want to change a supplier or check a count | **3 · Plan from CSVs** | Pick the same store folder. You can recalculate without reconnecting. |
 
 This works best for shops that replenish physical items in whole units or

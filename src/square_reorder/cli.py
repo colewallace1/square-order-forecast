@@ -7,7 +7,7 @@ import getpass
 import os
 import sys
 import warnings
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Sequence
 
@@ -295,6 +295,10 @@ def run_plan(args: argparse.Namespace) -> int:
     if result.needs_vendor or needs_vendor_path.exists():
         data.write_csv(needs_vendor_path, NEEDS_VENDOR_FIELDS, needs_vendor_rows(result))
         written.append(str(needs_vendor_path))
+    latest_sale = max(s.day for s in sales if s.location_id != warehouse)
+    if latest_sale < date.today() - timedelta(days=1):
+        print(f"Latest store sale in these files: {latest_sale}. For a current order, confirm "
+              "your sales export and stock counts are up to date.")
     for line in summary_lines(result, names, len(unmatched)):
         print(line)
     print(f"\nWrote {', '.join(written)}")

@@ -139,11 +139,11 @@ orders, but do not place, email or submit any order yourself.
 
 ```sh
 source .venv/bin/activate
-square-reorder pull --out data/
+square-reorder pull --out data/ --prompt-token
 square-reorder plan --data data/ --out data/suggested_orders.csv
 ```
 
-`pull` keeps the owner's `items.csv`, `vendors.csv` and location roles.
+`pull` keeps the owner's `items.csv`, `vendors.csv` and active location roles. Inactive Square locations are ignored.
 
 ## If the owner doesn't use Square
 

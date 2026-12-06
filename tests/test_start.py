@@ -29,3 +29,14 @@ def test_downloaded_guide_sample_and_csv_resume(tmp_path):
     assert "review one supplier" in run(f"3\n{store}\n\n")
     with (store / "suggested_orders.csv").open(newline="") as handle:
         assert {r["vendor"] for r in csv.DictReader(handle)} == {"Ridgeline Roasters", "Valley Dairy"}
+
+    blank_store = tmp_path / "blank store"
+    run(f"3\n{blank_store}\ny\n")
+    assert "gtin" in (blank_store / "items.csv").read_text().splitlines()[0].split(",")
+    new_store = tmp_path / "new store"
+    new_store.mkdir()
+    original = b"variation_id,sku,name,vendor,unit_cost,case_pack\nX,001,Mug,Cups,2,6\n"
+    (new_store / "items.csv").write_bytes(original)
+    assert "Starter headers are ready" in run(f"3\n{new_store}\ny\n")
+    assert (new_store / "items.csv").read_bytes() == original
+    assert (new_store / "sales.csv").read_text().strip() == "date,location_id,variation_id,units"

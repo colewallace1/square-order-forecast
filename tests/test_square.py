@@ -495,3 +495,19 @@ def test_different_shop_cannot_overwrite_existing_pull(fake_square, tmp_path):
     with pytest.raises(square.SquareError, match="empty --out"):
         pull(fake_square, tmp_path, full=True)
     assert locations.read_bytes() == before and list(tmp_path.iterdir()) == [locations]
+
+
+def test_repeat_pull_ignores_a_newly_closed_store(fake_square, tmp_path):
+    pull(fake_square, tmp_path)
+    original = fake_square.handle
+
+    def handle(method, path, headers, body):
+        status, payload = original(method, path, headers, body)
+        if path == "/v2/locations":
+            payload["locations"][1]["status"] = "INACTIVE"
+        return status, payload
+
+    fake_square.handle = handle
+    pull(fake_square, tmp_path)
+    roles = {row["location_id"]: row["role"] for row in read(tmp_path / "locations.csv")}
+    assert roles == {"L1": "store", "L2": "ignore"}
