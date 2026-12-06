@@ -1,6 +1,6 @@
 # Connecting Square
 
-`fina-orders pull` reads your locations, catalog, stock, inventory changes and
+`square-reorder pull` reads your locations, catalog, stock, inventory changes and
 completed orders through Square's API. It only calls read endpoints. It never
 creates, changes or deletes anything in Square.
 
@@ -8,7 +8,7 @@ creates, changes or deletes anything in Square.
 
 Five kinds of Square data, all read-only:
 
-| Square data | Square's permission name | What fina-orders reads | Needed? |
+| Square data | Square's permission name | What square-reorder reads | Needed? |
 | --- | --- | --- | --- |
 | Locations | `MERCHANT_PROFILE_READ` | store names and time zones, so sales land on the right local day | Yes |
 | Items (the catalog) | `ITEMS_READ` | item names, SKUs, barcodes, categories, prices, and each item's default vendor and cost | Yes |
@@ -47,14 +47,14 @@ it easy to match a vendor price list.
 
 1. Sign in at the [Square Developer Console](https://developer.squareup.com/apps)
    with the Square account that owns your stores.
-2. Create an application if you have none (any name, e.g. "fina-orders").
+2. Create an application if you have none (any name, e.g. "square-reorder").
 3. Open it, choose **Credentials** in the left pane, and choose **Production**
    at the top.
 4. In **Production Access token**, choose **Show** and copy the token.
 
 Square's personal access token is full-access: it can read and change
 everything in your Square account, and Square does not offer a read-only
-version of it. fina-orders only reads with it, but treat it like a password:
+version of it. square-reorder only reads with it, but treat it like a password:
 
 - Keep it in an environment variable in your own terminal, as below. Never put
   it in a file in this folder, an email, a chat, or a support issue.
@@ -67,9 +67,9 @@ Square's route is OAuth: an application asks the store owner to approve a list
 of permissions and gets a token limited to them. Request exactly the
 permissions in the table above. This needs a small web flow of your own, and
 the access token expires after 30 days (the application refreshes it).
-fina-orders accepts such a token the same way as a personal one.
+square-reorder accepts such a token the same way as a personal one.
 
-## Give it to fina-orders
+## Give it to square-reorder
 
 In the terminal where you will run `pull`:
 
@@ -93,7 +93,7 @@ To try Square's sandbox instead, also set
 ## Pull
 
 ```sh
-fina-orders pull --out data/
+square-reorder pull --out data/
 ```
 
 How long it takes depends on how many items and sales you have. Square sends
@@ -123,7 +123,7 @@ It reads everything again on its own, and says why, when:
   raised `--days`);
 - the last pull was more than 28 days ago, or its time is later than now.
 
-`fina-orders pull --out data/ --full` reads everything again whenever you
+`square-reorder pull --out data/ --full` reads everything again whenever you
 want. One limit: a repeat pull only re-reads the 3 days of stock changes and
 the 7 days of orders before the last pull. Square files a stock change under
 the time it was recorded, so a change recorded late is still read; but if
@@ -134,7 +134,7 @@ pull does not see it. The next `--full` pull picks it up.
 To go faster, `pull` reads several weeks of stock changes and orders at once:
 six by default. `--workers` sets how many, from 1 (one week at a time) to 16.
 If Square reports rate limiting (`429`), run it again with a lower number, for
-example `fina-orders pull --out data/ --workers 2`. The result is the same
+example `square-reorder pull --out data/ --workers 2`. The result is the same
 whatever the number.
 
 Then open `data/locations.csv` and set each location's `role`: `store`,
@@ -165,5 +165,5 @@ For developers checking what the tool does. All are reads.
 | `403` / "it needs Square's ... permission" | An OAuth token is missing the permission the message names. Approve the app again with [all five permissions](#what-it-needs-access-to). |
 | `429` | Square is rate limiting; `pull` waits and retries, up to 8 tries per request. If it still fails, wait a minute and run it again with a lower `--workers` (see [Pull](#pull)). |
 | "vendor names not read" | The token lacks `VENDOR_READ`. Add that permission and pull again, or fill the vendor column in `items.csv` yourself. |
-| Numbers look off after a repeat pull | Run `fina-orders pull --out data/ --full` to read everything again (see [Pull](#pull) for what a repeat pull can miss). |
+| Numbers look off after a repeat pull | Run `square-reorder pull --out data/ --full` to read everything again (see [Pull](#pull) for what a repeat pull can miss). |
 | "N item-store pairs had a Square physical count" | Stock history for those items starts at that count. See [known limits](how-it-works.md#known-limits). |

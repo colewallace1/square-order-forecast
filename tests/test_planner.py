@@ -3,9 +3,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
-from fina_orders import demand_forecast as model
-from fina_orders import planner
-from fina_orders.data import CatalogEntry, Item, Sale, Vendor
+from square_reorder import demand_forecast as model
+from square_reorder import planner
+from square_reorder.data import CatalogEntry, Item, Sale, Vendor
 
 AS_OF = date(2026, 11, 8)
 
@@ -49,12 +49,12 @@ def lines_of(result):
 # ---------------------------------------------------------------- horizon
 
 
-def test_horizon_formula_matches_fina_next_day_assumption():
+def test_horizon_formula_assumes_the_order_goes_out_tomorrow():
     vendors = {"Acme": Vendor("Acme", lead_time_days=7, order_every_days=7)}
     item = Item("V1", vendor="Acme")
     # Warehouse: out tomorrow (1) + lead 7 + receiving 1 + transfer 3 = on the shelf day 12;
-    # cover until the day before the next order's shelf day: 12 + 7 = 19 (fina's
-    # _protection_days_after_shelf gives 19 for the same inputs).
+    # cover until the day before the next order's shelf day: 12 + 7 = 19 (the original
+    # planner's _protection_days_after_shelf gives 19 for the same inputs).
     warehouse = planner.vendor_terms(item, vendors, warehouse_mode=True)
     assert (warehouse.pre_receipt_days, warehouse.horizon_days) == (12, 19)
     assert (warehouse.supplier_receipt_day, warehouse.transfer_days) == (9, 3)
@@ -174,7 +174,7 @@ def test_warehouse_stock_is_floored_and_negative_flagged():
 def test_store_whose_horizon_p80_is_zero_is_not_protected():
     # The store sells forty other items about every tenth day each; this item
     # sold once, 150 days ago, and its horizon is three days. P80 of its
-    # horizon demand is zero, so fina gives it service 0: no order.
+    # horizon demand is zero, so it gets service 0: no order.
     other = [sale for k in range(40)
              for sale in daily(f"X{k}", "L2", {age: 1.0 for age in range(k % 10, 168, 10)})]
     sales = other + daily("R", "L2", {150: 1.0})
@@ -227,7 +227,7 @@ def test_cost_test_carrying_rate_changes_the_outcome():
     assert cheap.cost_test == "case_kept"  # holding stock costs nothing: keep every case
 
 
-def test_decline_signal_follows_fina_policy():
+def test_decline_signal_needs_a_silent_or_halved_last_28_days():
     def obs(age, units, location=1):
         return model.DemandObservation(1, location, AS_OF - timedelta(days=age), units, "c", "d")
     flat = [obs(age, 1.0) for age in range(56)]
@@ -322,7 +322,7 @@ def test_negative_on_hand_counts_as_zero_and_is_flagged():
 
 
 def test_listed_item_with_no_sales_is_still_planned_from_its_category():
-    # fina plans every in-scope item at every store. An item out of stock all
+    # Every listed item is planned at every store. An item out of stock all
     # window has no sales; it borrows its category's rate rather than being dropped.
     catalog = {v: CatalogEntry(v, category="Tins") for v in ("V1", "OUT")}
     items = {"V1": Item("V1", vendor="Acme"), "OUT": Item("OUT", vendor="Acme")}

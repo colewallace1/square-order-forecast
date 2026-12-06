@@ -1,8 +1,8 @@
-# AGENTS.md: setting up fina-orders for a retailer
+# AGENTS.md: setting up square-reorder for a retailer
 
 This file is for AI coding agents (Claude Code, Codex, Cursor, Copilot and
 similar) helping a store owner get suggested purchase orders from their Square
-data. Follow it in order. A person should be able to say "set up fina-orders
+data. Follow it in order. A person should be able to say "set up square-reorder
 for my store" and finish in one session.
 
 ## Ground rules
@@ -19,14 +19,15 @@ even if the owner asks.
    run commands that call Square write endpoints, and never place, email or
    submit an order. The output is a suggestion the owner reviews and places.
 3. **Store data stays local.** `data/`, `suggested_orders.csv`, `forecast.csv`,
-   `needs_vendor.csv` and `unmatched_items.csv` are the owner's business data. Never commit them,
-   upload them, paste them into an issue, or add them to `examples/`.
-   `.gitignore` already excludes them; keep it that way.
-4. **Don't edit the shared math.** `src/fina_orders/demand_forecast.py`,
-   `supplier_order_policy.py` and `warehouse_supply.py` are kept byte-identical
-   to fina's planner and are hash-checked by the tests. If a number looks
-   wrong, fix the inputs (`items.csv`, `vendors.csv`, `locations.csv`) or
-   report it; don't patch these files to get a different answer.
+   `needs_vendor.csv` and `unmatched_items.csv` are the owner's business data.
+   Never commit them, upload them, paste them into an issue, or add them to
+   `examples/`. `.gitignore` already excludes them; keep it that way.
+4. **Don't edit the shared math.** `src/square_reorder/demand_forecast.py`,
+   `supplier_order_policy.py` and `warehouse_supply.py` are copied byte for
+   byte from the original planner (see the README) and are hash-checked by
+   the tests. If a number looks wrong, fix the inputs (`items.csv`,
+   `vendors.csv`, `locations.csv`) or report it; don't patch these files to
+   get a different answer.
 5. **Ask before guessing business facts.** Which location is the warehouse,
    which to ignore, lead times, minimums and case packs are the owner's
    knowledge. Ask; don't invent defaults beyond the documented ones.
@@ -50,7 +51,7 @@ python3 -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install -e ".[test]"
 python -m pytest -q                    # all tests must pass
-fina-orders plan --data examples/ --out data/example/suggested_orders.csv
+square-reorder plan --data examples/ --out data/example/suggested_orders.csv
 ```
 
 The example run should print a short summary of carts for a made-up coffee
@@ -81,7 +82,7 @@ in their terminal, then continue from step 5 once `data/` exists.
 Ideally while the stores are closed:
 
 ```sh
-fina-orders pull --out data/
+square-reorder pull --out data/
 ```
 
 If it fails, use the troubleshooting table in `docs/square-setup.md`. A 401
@@ -124,7 +125,7 @@ same headers.
 ## Step 7: plan and explain
 
 ```sh
-fina-orders plan --data data/ --out data/suggested_orders.csv
+square-reorder plan --data data/ --out data/suggested_orders.csv
 ```
 
 Then explain the result to the owner in plain language:
@@ -147,8 +148,8 @@ orders, but do not place, email or submit any order yourself.
 
 ```sh
 source .venv/bin/activate
-fina-orders pull --out data/
-fina-orders plan --data data/ --out data/suggested_orders.csv
+square-reorder pull --out data/
+square-reorder plan --data data/ --out data/suggested_orders.csv
 ```
 
 `pull` keeps the owner's `items.csv`, `vendors.csv` and location roles.

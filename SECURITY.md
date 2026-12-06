@@ -1,6 +1,6 @@
 # Security
 
-## How fina-orders treats your data
+## How square-reorder treats your data
 
 - **Your Square token** is read only from the `SQUARE_ACCESS_TOKEN` environment
   variable. It is never accepted as a command-line option, printed, logged, or

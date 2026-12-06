@@ -4,10 +4,12 @@
 
 First public version.
 
-- `fina-orders pull`: reads locations, catalog, current stock, inventory
+- Renamed from fina-orders: the command is now `square-reorder` and the
+  Python package `square_reorder`.
+- `square-reorder pull`: reads locations, catalog, current stock, inventory
   changes and completed orders from Square (read-only) and writes CSVs,
   including a rebuilt end-of-day stock history per store.
-- `fina-orders plan`: forecasts demand per item and store from in-stock days,
+- `square-reorder plan`: forecasts demand per item and store from in-stock days,
   sizes orders per store or through a warehouse, rounds to cases, prices the
   last case, and checks vendor minimums. Writes `suggested_orders.csv` and
   `forecast.csv`.
@@ -39,5 +41,5 @@ First public version.
   than 28 days ago. `pull --full` reads everything on request. The summary
   now says how many orders were read, and on a repeat pull since when.
 - Location roles: `store`, `warehouse`, `ignore`.
-- Forecast and sizing shared byte-for-byte with fina's planner (fina commit
-  2112205a).
+- Forecast and sizing math copied byte for byte from the original planner,
+  an existing hosted buying planner (its commit 2112205a).

@@ -3,7 +3,8 @@
 Pure functions over the records in ``data.py``; no file or network access.
 The forecast (``demand_forecast``) and the order sizing
 (``supplier_order_policy`` with ``warehouse_supply``) are copied unchanged
-from fina; this module only prepares their inputs and reads their answers.
+from the original buying planner; this module only prepares their inputs and
+reads their answers.
 """
 
 from __future__ import annotations
@@ -22,9 +23,9 @@ DEFAULT_LEAD_TIME_DAYS = 7
 DEFAULT_ORDER_EVERY_DAYS = 7
 DEFAULT_RECEIVING_DAYS = 1
 DEFAULT_TRANSFER_DAYS = 3
-DEFAULT_CARRYING_RATE = 0.20  # fina's case_carrying_rate_annual
+DEFAULT_CARRYING_RATE = 0.20  # yearly cost of holding stock, as a share of its cost
 MAX_HORIZON_DAYS = 60
-# fina policy for the cost test's decline signal.
+# Thresholds for the cost test's decline signal.
 DECLINE_ZERO_SALES_EXPOSED_DAYS = 28
 DECLINE_RECENT_TO_PRIOR_RATIO = 0.5
 
@@ -136,7 +137,7 @@ class _PairForecast:
 def vendor_terms(item: Item | None, vendors: Mapping[str, Vendor], *, warehouse_mode: bool,
                  receiving_days: int = DEFAULT_RECEIVING_DAYS,
                  transfer_days: int = DEFAULT_TRANSFER_DAYS) -> Terms:
-    """Timing for one item, matching fina's next-day order assumption.
+    """Timing for one item, assuming the order goes out the next day.
 
     The order goes out tomorrow (day 1), arrives ``lead`` days later, takes
     ``receiving_days`` to put away, and in warehouse mode ``transfer_days``
@@ -162,7 +163,7 @@ def vendor_terms(item: Item | None, vendors: Mapping[str, Vendor], *, warehouse_
     if warehouse_mode:
         receipt, transfer = max(pre - transfer_days, 1), transfer_days
     else:
-        # fina's sizing moves stock from the delivery point to a shelf at
+        # The sizing moves stock from the delivery point to a shelf at
         # review time, so a zero-day move can never arrive. A one-day move
         # from a delivery landing the day before the shelf date is the same
         # shelf date.
@@ -185,10 +186,9 @@ def history(sales: Iterable[Sale], stock: Mapping[tuple[str, str], float], as_of
     A store's open days are the window dates it sold anything. A pair is
     forecast when the item sold in the window and the store either sold it
     or reports stock for it. Every item in items.csv with a vendor is also
-    forecast at every store, as fina plans every in-scope item at every
-    active store: an item that sat out of stock all window has no sales, and
-    its forecast then comes from its category and the other stores. The
-    warehouse is never forecast.
+    forecast at every active store: an item that sat out of stock all window
+    has no sales, and its forecast then comes from its category and the other
+    stores. The warehouse is never forecast.
     """
     start = as_of - timedelta(days=model.HISTORY_DAYS - 1)
     daily: dict[tuple[str, str, date], float] = defaultdict(float)
@@ -246,7 +246,7 @@ def demand_observations(
                 # A negative book is a wrong book, not a stockout: that day falls
                 # back to the open-day rule below rather than being dropped.
                 if before is not None and after is not None and before >= 0 and after >= 0:
-                    # fina's strict exposure: opening stock alone covered the
+                    # Strict exposure: opening stock alone covered the
                     # day's sales with one to spare, whatever arrived later.
                     if before >= 1 and after >= 1 and before - sold >= 1:
                         observations.append(model.DemandObservation(
@@ -260,7 +260,7 @@ def demand_observations(
 
 
 def decline_signals(observations: Sequence[model.DemandObservation], as_of: date) -> dict[int, tuple[float, str | None]]:
-    """fina's chain-grain decline signal per item (``_case_cost_inputs``).
+    """The chain-wide decline signal per item (the original planner's ``_case_cost_inputs``).
 
     A decline is no sale across at least 28 exposed store-days in the last
     28 days, or a last-28 rate per exposed day under half the prior-28 rate,
@@ -332,7 +332,7 @@ def forecast_pairs(
             model_name="latest",
         )
         probabilities = forecast.occurrence_probabilities[:horizon]
-        # fina: a store whose horizon P80 is zero sells the item too rarely to
+        # A store whose horizon P80 is zero sells the item too rarely to
         # hold it continuously; it is not protected (service 0).
         pmf = model.compound_pmf(probabilities, forecast.geometric_q)
         service = 0.0 if model.pmf_quantile(pmf, 0.80) == 0 else model.service_percentile_for_horizon(horizon)
@@ -350,7 +350,7 @@ def forecast_pairs(
 def classify_cart(vendor_name: str, vendor: Vendor | None, lines: Sequence[OrderLine]) -> tuple[str, str, str]:
     """Status, minimum text, gap text. A minimum never changes quantities.
 
-    Same semantics as fina's ``evaluate_cart_constraints``: dollars need every
+    Same rules as the original planner's ``evaluate_cart_constraints``: dollars need every
     line's cost, cases need every line's case pack, units count units.
     "none" means the vendor has no minimum; blank means none on file.
     """
@@ -395,7 +395,7 @@ def build_carts(lines: Sequence[OrderLine], vendors: Mapping[str, Vendor]) -> tu
 # ---------------------------------------------------------------- sizing
 
 def order_step(item: Item | None) -> tuple[str, int]:
-    """fina's order denomination: a case pack above one is ordered in cases."""
+    """The order step: a case pack above one is ordered in cases."""
     pack = item.case_pack if item else None
     return ("cases", pack) if pack and pack > 1 else ("units", 1)
 
@@ -444,7 +444,7 @@ def plan(
 ) -> Plan:
     """Suggested orders: one per store, or one per item to ``warehouse``.
 
-    Every quantity comes from fina's ``size_supplier_quantity``: the least
+    Every quantity comes from ``size_supplier_quantity``: the least
     order that covers pooled demand at the service level and keeps every
     protected store covered given that only warehouse stock can move to a
     store, rounded to the order step, then priced case by case.
@@ -557,8 +557,8 @@ def needs_vendor_list(unordered: Mapping[str, Sequence[_PairForecast]], sales: S
         entry = catalog.get(variation)
         sku, name = _name(variation, item, catalog)
         rows.append(NeedsVendor(
-            variation_id=variation, sku=sku, gtin=(item.gtin if item else "") or (entry.gtin if entry else ""),
-            name=name, reason="vendor_blank" if item else "not_in_items_csv", units_sold=sold[variation],
+            variation_id=variation, sku=sku,
+            gtin=(item.gtin if item else "") or (entry.gtin if entry else ""), name=name, reason="vendor_blank" if item else "not_in_items_csv", units_sold=sold[variation],
             expected_per_week=sum(member.expected / member.terms.horizon_days * 7.0 for member in members),
         ))
     rows.sort(key=lambda row: (-row.units_sold, row.name.casefold(), row.variation_id))

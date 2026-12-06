@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from fina_orders import cli
+from square_reorder import cli
 from conftest import TOKEN
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"

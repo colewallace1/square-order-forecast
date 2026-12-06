@@ -1,9 +1,10 @@
 # How the quantities are computed
 
-fina-orders answers one question per item: how much should I buy now so I
+square-reorder answers one question per item: how much should I buy now so I
 don't run out before the next order arrives, without tying up cash in stock
-that sits? The math is shared with fina's buying planner, and three modules
-are kept byte-for-byte identical to it (`demand_forecast.py`,
+that sits? The math was copied from the original planner, the hosted buying
+planner described in the [README](../README.md#where-the-math-comes-from).
+Three modules are kept byte for byte identical to it (`demand_forecast.py`,
 `supplier_order_policy.py`, `warehouse_supply.py`).
 
 ## Forecast
@@ -96,14 +97,15 @@ are ordered. An item with no vendor gets the default terms (7-day lead time,
 ordered weekly) for its forecast, appears in `forecast.csv`, and is listed in
 `needs_vendor.csv` instead of `suggested_orders.csv`.
 
-## How closely it matches fina
+## How closely it matches the original planner
 
 On one four-store specialty food retailer with a central warehouse, given the
-same sales, stock, terms and planning windows, fina-orders suggested $54,300 of
-orders against fina's $53,739. 732 of fina's 752 order lines appeared in both,
-and 86% of those had the same quantity. fina also uses inputs this tool does
-not have (stock already on order, per-vendor order cutoffs, a guard against
-phantom stock), which is where the two can differ.
+same sales, stock, terms and planning windows, square-reorder suggested $54,300 of
+orders against the original planner's $53,739. 732 of the original planner's
+752 order lines appeared in both, and 86% of those had the same quantity. The
+original planner also uses inputs this tool does not have (stock already on
+order, per-vendor order cutoffs, a guard against phantom stock). That is where
+the two can differ.
 
 ## Known limits
 

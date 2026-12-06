@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from fina_orders import square
+from square_reorder import square
 from conftest import TOKEN
 
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=timezone.utc)
@@ -264,7 +264,7 @@ def test_count_linked_to_a_difference_adjustment_is_walked_through():
     from datetime import date
     from decimal import Decimal
     from zoneinfo import ZoneInfo
-    from fina_orders.square import stock_history
+    from square_reorder.square import stock_history
     changes = [
         {"type": "ADJUSTMENT", "adjustment": {
             "id": "a9", "catalog_object_id": "V1", "location_id": "L1", "from_state": "IN_STOCK",
@@ -298,7 +298,7 @@ def test_a_move_between_locations_is_read_at_each_end():
     from datetime import date
     from decimal import Decimal
     from zoneinfo import ZoneInfo
-    from fina_orders.square import stock_history
+    from square_reorder.square import stock_history
     zone = ZoneInfo("America/Los_Angeles")
     changes = [{"type": "ADJUSTMENT", "adjustment": {
         "id": "m1", "catalog_object_id": "V1", "location_id": "WH", "from_location_id": "WH",

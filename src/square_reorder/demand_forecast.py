@@ -1,6 +1,6 @@
-# Shared with the fina buying planner (src/fina_coach/demand_forecast.py, fina commit 2112205a).
-# Kept byte-identical so results match fina's; read CONTRIBUTING.md before editing.
-# SPA-nnn and research paths in comments refer to fina's internal tracker and notes.
+# Copied byte for byte from the original buying planner (src/fina_coach/demand_forecast.py, commit 2112205a).
+# Kept identical so results match the original's; read CONTRIBUTING.md before editing.
+# SPA-nnn and research paths in comments refer to the original planner's tracker and notes.
 """Deterministic hurdle-geometric demand forecasts for replenishment planning.
 
 This is the production port of the frozen Cycle 37A forecast core.  The module

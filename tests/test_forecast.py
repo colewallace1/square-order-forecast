@@ -1,4 +1,4 @@
-"""Pins the copied fina forecast so any drift from the source is visible."""
+"""Pins the copied forecast and sizing modules so any drift from the source is visible."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from fina_orders import demand_forecast as m
+from square_reorder import demand_forecast as m
 
 MODULE = Path(m.__file__)
 
@@ -28,16 +28,17 @@ def test_model_constants_are_pinned():
 
 def test_copy_carries_provenance_header_then_the_verbatim_source():
     lines = MODULE.read_bytes().splitlines(keepends=True)
-    assert lines[0].startswith(b"# Shared with the fina buying planner (src/fina_coach/demand_forecast.py")
-    assert lines[1].startswith(b"# Kept byte-identical")
+    assert lines[0].startswith(b"# Copied byte for byte from the original buying planner "
+                               b"(src/fina_coach/demand_forecast.py")
+    assert lines[1].startswith(b"# Kept identical")
     body = b"".join(lines[3:])
-    # sha256 of fina's src/fina_coach/demand_forecast.py at the commit in the header.
+    # sha256 of the original planner's src/fina_coach/demand_forecast.py at the commit in the header.
     assert hashlib.sha256(body).hexdigest() == SOURCE_SHA256
 
 
 SOURCE_SHA256 = "09f03996d059507d6296265db79b785d3aad68bf16fd8b12572a4da7e1850972"
 
-# sha256 of each fina source file at the commit in its header.
+# sha256 of each original source file at the commit in its header.
 COPIED_SHA256 = {
     "demand_forecast": SOURCE_SHA256,
     "supplier_order_policy": "221cc2c149a57df5a463e9a7e39d378f20648eeb6ba5ddf1032a1abae069118e",
@@ -49,8 +50,9 @@ COPIED_SHA256 = {
 def test_every_copied_module_is_verbatim(name):
     path = MODULE.with_name(f"{name}.py")
     lines = path.read_bytes().splitlines(keepends=True)
-    assert lines[0].startswith(f"# Shared with the fina buying planner (src/fina_coach/{name}.py, fina commit ".encode())
-    assert lines[1].startswith(b"# Kept byte-identical")
+    assert lines[0].startswith(
+        f"# Copied byte for byte from the original buying planner (src/fina_coach/{name}.py, commit ".encode())
+    assert lines[1].startswith(b"# Kept identical")
     assert lines[2].startswith(b"# SPA-nnn and research paths")
     assert hashlib.sha256(b"".join(lines[3:])).hexdigest() == COPIED_SHA256[name]
 

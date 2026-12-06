@@ -1,8 +1,8 @@
-# fina-orders
+# square-reorder
 
 **Suggested purchase orders for independent retailers that sell on Square.**
 
-fina-orders reads your daily sales and stock from Square, adds the vendor terms
+square-reorder reads your daily sales and stock from Square, adds the vendor terms
 you know (who you buy from, cost, case size, order minimum, lead time), and
 writes a spreadsheet of what to order from each vendor this week: rounded to
 whole cases, checked against each vendor's minimum, and sized so you don't run
@@ -14,24 +14,25 @@ out before the next delivery without tying up cash in stock that sits.
 - **No dependencies.** Python 3.11+ and nothing else (on Windows, pip also
   adds Python's time zone data).
 - **The same math as a production planner.** The forecast and order sizing
-  are shared, byte for byte, with [fina](#about)'s buying planner. On one
-  retailer, given the same inputs, the two suggested orders about 1% apart in
-  dollars ([details](docs/how-it-works.md#how-closely-it-matches-fina)).
+  were copied byte for byte from an existing hosted buying planner
+  ([where the math comes from](#where-the-math-comes-from)). On one retailer,
+  given the same inputs, the two suggested orders about 1% apart in dollars
+  ([details](docs/how-it-works.md#how-closely-it-matches-the-original-planner)).
 
 It suits shops with one to a few dozen locations, with or without a central
 warehouse. Other point-of-sale systems work too, through your own CSV exports.
 
 > **Using a coding agent?** Point Claude Code, Codex, Cursor or similar at this
-> repo and ask it to "set up fina-orders for my store". [AGENTS.md](AGENTS.md)
+> repo and ask it to "set up square-reorder for my store". [AGENTS.md](AGENTS.md)
 > walks it through every step, including the ones only you should do.
 
 ## Try it in one minute (no Square account needed)
 
 ```sh
-git clone https://github.com/colewallace1/fina-orders.git && cd fina-orders
+git clone https://github.com/colewallace1/square-reorder.git && cd square-reorder
 python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -e .
-fina-orders plan --data examples/
+square-reorder plan --data examples/
 ```
 
 That plans a small made-up coffee shop with two stores and a warehouse, and
@@ -51,7 +52,7 @@ Suggested orders as of 2026-11-08 (one order per vendor to the warehouse, Wareho
    terminal's environment: `export SQUARE_ACCESS_TOKEN='...'`. It needs to
    read five things: locations, items, inventory, orders and vendors.
    [Step by step, and the exact permissions](docs/square-setup.md).
-2. **Pull** your data: `fina-orders pull --out data/`. Run it while the stores
+2. **Pull** your data: `square-reorder pull --out data/`. Run it while the stores
    are closed.
 3. **Set location roles** in `data/locations.csv`: `store`, `warehouse` (the one
    location vendors deliver to, if you have one), or `ignore`.
@@ -59,7 +60,7 @@ Suggested orders as of 2026-11-08 (one order per vendor to the warehouse, Wareho
    carry: vendor, unit cost, case pack; you can match by SKU or barcode and
    paste from a vendor price list) and `data/vendors.csv` (minimum, lead time,
    how often you order). [Column reference](docs/data-files.md#files-you-fill-in).
-5. **Plan**: `fina-orders plan --data data/`, then open
+5. **Plan**: `square-reorder plan --data data/`, then open
    `data/suggested_orders.csv`.
 
 Each week after that, it's just steps 2 and 5. `pull` never overwrites your
@@ -84,7 +85,7 @@ flowchart TB
     square[("Square")] -- "pull (read-only)" --> data["Sales, stock,<br/>stock history, catalog"]
     terms["Your vendor terms<br/>items.csv, vendors.csv"] --> plan
     data --> plan
-    subgraph plan ["fina-orders plan"]
+    subgraph plan ["square-reorder plan"]
         direction LR
         forecast["Forecast demand<br/>per item and store"] --> size["Size to<br/>whole cases"] --> cost["Price the<br/>last case"] --> minimum["Check vendor<br/>minimums"]
     end
@@ -175,13 +176,13 @@ Square only. [More](docs/how-it-works.md#known-limits).
 - [AGENTS.md](AGENTS.md): setup runbook for coding agents
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
 
-## About
+## Where the math comes from
 
-fina-orders is the open, self-serve core of [fina](https://finaretail.com), an
-inventory coach for independent specialty food retailers. fina runs the same
-planner on a fuller picture of the business (purchase orders in flight, vendor
-order calendars, a review screen for the owner and buyers). This project gives
-any Square retailer the planning math on its own.
+The forecast and order sizing were copied byte for byte from an existing
+hosted buying planner. These docs call it "the original planner". Three files
+are kept identical to it, and the tests check that they stay that way. The
+original planner also knows things this tool does not, such as stock already
+on order, so the two can differ.
 
 ## License
 

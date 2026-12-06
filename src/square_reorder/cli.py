@@ -1,4 +1,4 @@
-"""Command line: `fina-orders pull` (Square -> CSVs) and `fina-orders plan` (CSVs -> orders)."""
+"""Command line: `square-reorder pull` (Square -> CSVs) and `square-reorder plan` (CSVs -> orders)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def _days(text: str) -> int:
 def _transfer_days(text: str) -> int:
     value = int(text)
     if value < 1:
-        # A same-day move can never reach a shelf in fina's day-by-day sizing.
+        # A same-day move can never reach a shelf in the day-by-day sizing.
         raise argparse.ArgumentTypeError("must be at least 1 day")
     return value
 
@@ -48,7 +48,7 @@ def _workers(text: str) -> int:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="fina-orders", description=__doc__)
+    parser = argparse.ArgumentParser(prog="square-reorder", description=__doc__)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     pull = commands.add_parser("pull", help="read sales, stock and catalog from Square into CSVs "
@@ -104,7 +104,7 @@ def run_pull(args: argparse.Namespace) -> int:
         print(f"  note: {note}")
     if "items.csv" in summary["written"] or "vendors.csv" in summary["written"]:
         print("Next: fill in vendor, unit_cost and case_pack in items.csv and the terms in vendors.csv,"
-              " then run `fina-orders plan`.")
+              " then run `square-reorder plan`.")
     return 0
 
 
@@ -265,7 +265,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return run_pull(args) if args.command == "pull" else run_plan(args)
     except (data.DataError, square.SquareError, ValueError) as exc:
-        print(f"fina-orders: {exc}", file=sys.stderr)
+        print(f"square-reorder: {exc}", file=sys.stderr)
         return 1
 
 

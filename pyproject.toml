@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "fina-orders"
+name = "square-reorder"
 version = "0.1.0"
 description = "Suggested purchase orders for independent retailers, from Square sales and stock plus your vendor terms."
 readme = "README.md"
@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 # Windows Python ships without time zone data; zoneinfo reads it from tzdata.
 dependencies = ["tzdata; sys_platform == 'win32'"]
-authors = [{ name = "fina-orders contributors" }]
+authors = [{ name = "square-reorder contributors" }]
 keywords = ["square", "retail", "inventory", "purchasing", "replenishment", "demand forecasting"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -28,16 +28,16 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/colewallace1/fina-orders"
-Documentation = "https://github.com/colewallace1/fina-orders/tree/main/docs"
-Issues = "https://github.com/colewallace1/fina-orders/issues"
-Changelog = "https://github.com/colewallace1/fina-orders/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/colewallace1/square-reorder"
+Documentation = "https://github.com/colewallace1/square-reorder/tree/main/docs"
+Issues = "https://github.com/colewallace1/square-reorder/issues"
+Changelog = "https://github.com/colewallace1/square-reorder/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = ["pytest"]
 
 [project.scripts]
-fina-orders = "fina_orders.cli:main"
+square-reorder = "square_reorder.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
