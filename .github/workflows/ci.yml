@@ -30,4 +30,4 @@ jobs:
       - name: Test
         run: python -m pytest -q
       - name: Plan the example shop
-        run: square-reorder plan --data examples --out ci_orders.csv
+        run: square-order-forecast plan --data examples --out ci_orders.csv

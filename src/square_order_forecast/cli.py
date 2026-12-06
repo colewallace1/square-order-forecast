@@ -1,4 +1,4 @@
-"""Command line: `square-reorder pull` (Square -> CSVs) and `square-reorder plan` (CSVs -> orders)."""
+"""Command line: `square-order-forecast pull` (Square -> CSVs) and `square-order-forecast plan` (CSVs -> orders)."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def _workers(text: str) -> int:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="square-reorder", description=__doc__)
+    parser = argparse.ArgumentParser(prog="square-order-forecast", description=__doc__)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     pull = commands.add_parser("pull", help="read sales, stock and catalog from Square into CSVs "
@@ -118,7 +118,7 @@ def run_pull(args: argparse.Namespace) -> int:
         print(f"  note: {note}")
     print(f"Review location roles in {args.out / 'locations.csv'}, the items you buy in "
           f"{args.out / 'items.csv'}, and delivery terms in {args.out / 'vendors.csv'}.")
-    print(f'Next: square-reorder plan --data "{args.out}" --out "{args.out / "suggested_orders.csv"}"')
+    print(f'Next: square-order-forecast plan --data "{args.out}" --out "{args.out / "suggested_orders.csv"}"')
     return 0
 
 
@@ -310,11 +310,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return run_pull(args) if args.command == "pull" else run_plan(args)
     except PermissionError as exc:
-        print(f"square-reorder: cannot access {exc.filename!r}. Close any open spreadsheet and "
+        print(f"square-order-forecast: cannot access {exc.filename!r}. Close any open spreadsheet and "
               "check that you can write to the folder, then try again.", file=sys.stderr)
         return 1
     except (square.SquareError, ValueError, OSError) as exc:
-        print(f"square-reorder: {exc}", file=sys.stderr)
+        print(f"square-order-forecast: {exc}", file=sys.stderr)
         return 1
 
 

@@ -1,6 +1,3 @@
-# Copied byte for byte from the original buying planner (src/fina_coach/supplier_order_policy.py, commit 2112205a).
-# Kept identical so results match the original's; read CONTRIBUTING.md before editing.
-# SPA-nnn and research paths in comments refer to the original planner's tracker and notes.
 """Hybrid supplier sizing for the weekly buying plan.
 
 Supplier quantities pool chain demand above protected, reachable store floors.
@@ -36,7 +33,7 @@ class StoreSupplyState:
 
 @dataclass(frozen=True)
 class CaseCostInputs:
-    """SPA-398 cost inputs for the case deferral and marginal-case tests.
+    """Cost inputs for the case deferral and marginal-case tests.
 
     ``carrying_rate_annual`` and the decline signal are operator policy;
     ``decline_signal`` is 1.0 when the item shows a decline (dead-stock
@@ -53,7 +50,7 @@ class CaseCostInputs:
 
 @dataclass(frozen=True)
 class CaseCostTest:
-    """Outcome of the SPA-398 cost comparison on one supplier decision.
+    """Outcome of the cost comparison on one supplier decision.
 
     ``state`` is one of ``case_kept`` (the cost test favoured buying),
     ``case_deferred`` (the chain test passed at zero and waiting is cheaper
@@ -89,14 +86,11 @@ class SupplierQuantityDecision:
     chain_target_units: int
     base_supply_units: float
     post_receipt_unfilled_floor_units: int | None
-    # Populated by the planner's governed counterfactual: the exact supplier
-    # need with Warehouse supply removed, and the marginal credit contributed
-    # by that supply. The core sizing function remains reusable on either
-    # side of the comparison.
+    # Optional comparison of supply needs with and without warehouse stock.
     gross_gap_units: int | None = None
     warehouse_credit_units: int | None = None
     cost_test: CaseCostTest | None = None
-    # SPA-398: why the cost test could or could not run ('complete',
+    # Why the cost test could or could not run ('complete',
     # 'margin_unavailable', 'unit_cost_unavailable',
     # 'decline_evidence_unavailable'); set by the planner.
     cost_input_state: str | None = None
@@ -342,7 +336,7 @@ def _expected_path_floor_schedule(
             )
         if day < horizon_days:
             review(day)
-    # SPA-398: expected lost units under this supplier quantity, from the
+    # Expected lost units under this supplier quantity, from the
     # timed service simulation over each store's demand distribution given
     # the Warehouse top-ups the expected path scheduled. This is the
     # quantity the case cost tests price; it never changes the schedule.
@@ -543,7 +537,7 @@ def size_supplier_quantity(
         else:
             exact_low = middle + 1
     cost_test = None
-    # SPA-398 prices cases. A unit-denominated step has no case to defer or
+    # A unit-denominated step has no case to defer or
     # to weigh as a marginal case; the tests do not run on it.
     if cost_inputs is not None and rounded > 0 and order_quantity_type == "cases":
         cost_test = _case_cost_test(
@@ -600,13 +594,13 @@ def _case_cost_test(
     exact_units: int,
     schedule: Any,
 ) -> CaseCostTest:
-    """SPA-389 decisions 1 and 2: price the case before rounding commits it.
+    """Price the case before rounding commits it.
 
-    Deferral (decision 1) applies only when the chain service test already
+    Deferral applies only when the chain service test already
     passes with an order of 0, so fast movers are untouched: defer when the
     expected lost margin from waiting is below the cost of carrying the
     surplus until it sells at the chain rate plus dead-stock exposure.
-    Marginal case (decision 2): from the same chain distribution, keep the
+    For the marginal case, from the same chain distribution, keep the
     N-th case only when the lost margin it avoids exceeds the cost of
     carrying that case until it sells plus dead-stock exposure. No
     fraction-of-case or lower-arm threshold enters either test.

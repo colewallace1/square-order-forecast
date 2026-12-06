@@ -1,8 +1,8 @@
-# AGENTS.md: setting up square-reorder for a retailer
+# AGENTS.md: setting up square-order-forecast for a retailer
 
 This file is for AI coding agents (Claude Code, Codex, Cursor, Copilot and
 similar) helping a store owner get suggested purchase orders from their Square
-data. Follow it in order. A person should be able to say "set up square-reorder
+data. Follow it in order. A person should be able to say "set up square-order-forecast
 for my store" and finish in one session.
 
 ## Ground rules
@@ -22,12 +22,9 @@ even if the owner asks.
    `needs_vendor.csv` and `unmatched_items.csv` are the owner's business data.
    Never commit them, upload them, paste them into an issue, or add them to
    `examples/`. `.gitignore` already excludes them; keep it that way.
-4. **Don't edit the shared math.** `src/square_reorder/demand_forecast.py`,
-   `supplier_order_policy.py` and `warehouse_supply.py` are copied byte for
-   byte from the original planner (see the README) and are hash-checked by
-   the tests. If a number looks wrong, fix the inputs (`items.csv`,
-   `vendors.csv`, `locations.csv`) or report it; don't patch these files to
-   get a different answer.
+4. **Check the inputs when a quantity looks wrong.** Verify the stock count,
+   vendor, case size and delivery timing with the owner. If the inputs are
+   correct, report the item as a reproducible example using made-up data.
 5. **Ask before guessing business facts.** Which location is the warehouse,
    which to ignore, lead times, minimums and case packs are the owner's
    knowledge. Ask; don't invent defaults beyond the documented ones.
@@ -51,7 +48,7 @@ python3 -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
 pip install -e ".[test]"
 python -m pytest -q                    # all tests must pass
-square-reorder plan --data examples/ --out data/example/suggested_orders.csv
+square-order-forecast plan --data examples/ --out data/example/suggested_orders.csv
 ```
 
 The example run should print a short summary of carts for a made-up coffee
@@ -72,7 +69,7 @@ them, in plain words:
 Ask the owner to run this themselves, ideally while the stores are closed:
 
 ```sh
-square-reorder pull --out data/ --prompt-token
+square-order-forecast pull --out data/ --prompt-token
 ```
 
 Once the owner says the pull finished, continue with their local CSVs.
@@ -116,7 +113,7 @@ same headers.
 ## Step 7: plan and explain
 
 ```sh
-square-reorder plan --data data/ --out data/suggested_orders.csv
+square-order-forecast plan --data data/ --out data/suggested_orders.csv
 ```
 
 Then explain the result to the owner in plain language:
@@ -139,8 +136,8 @@ orders, but do not place, email or submit any order yourself.
 
 ```sh
 source .venv/bin/activate
-square-reorder pull --out data/ --prompt-token
-square-reorder plan --data data/ --out data/suggested_orders.csv
+square-order-forecast pull --out data/ --prompt-token
+square-order-forecast plan --data data/ --out data/suggested_orders.csv
 ```
 
 `pull` keeps the owner's `items.csv`, `vendors.csv` and active location roles. Inactive Square locations are ignored.

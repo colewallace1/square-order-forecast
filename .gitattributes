@@ -1,3 +1,3 @@
-# Keep LF everywhere: the shared math files are hash-checked byte for byte.
+# Use consistent line endings across platforms.
 * text=auto eol=lf
 *.svg text eol=lf

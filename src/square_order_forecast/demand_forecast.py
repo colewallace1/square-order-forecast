@@ -1,11 +1,6 @@
-# Copied byte for byte from the original buying planner (src/fina_coach/demand_forecast.py, commit 2112205a).
-# Kept identical so results match the original's; read CONTRIBUTING.md before editing.
-# SPA-nnn and research paths in comments refer to the original planner's tracker and notes.
 """Deterministic hurdle-geometric demand forecasts for replenishment planning.
 
-This is the production port of the frozen Cycle 37A forecast core.  The module
-is deliberately free of database and model-runtime concerns: callers provide
-strict-exposure observations and receive versioned probability parameters.
+Callers provide in-stock demand observations for each item and location.
 """
 
 from __future__ import annotations
@@ -17,12 +12,9 @@ import math
 from typing import Iterable, Mapping, Sequence
 
 
-FORECAST_VERSION = "hurdle-geometric-cycle37a.v4"
-CALIBRATION_VERSION = "cycle39-completed-surface-2026-08-19.v1"
+FORECAST_VERSION = "hurdle-geometric.v4"
+CALIBRATION_VERSION = "coverage.v1"
 HISTORY_DAYS = 168
-# SPA-403: the recency half-life moved from 28 to 42 days on the ledger-day
-# training surface (v4). The retrospective in
-# agent-harness/research/2026-09-02-spa403-ledger-training.md carries the read.
 HALF_LIFE_DAYS = 42.0
 ROOT_DOW_PRIOR_DAYS = 56.0
 CATEGORY_PRIOR_DAYS = 28.0
@@ -169,10 +161,7 @@ class ForecastContext:
     ) -> ItemForecast:
         """Return the versioned forecast for one item at this store.
 
-        ``occurrence_probability_cap`` is the SPA-397 phantom-residual guard:
-        when suspect zero-sale days were removed from exposure, the item's
-        occurrence probability may not rise above its pre-run rate. ``None``
-        (the default) leaves the frozen Cycle 37A arithmetic untouched.
+        An optional cap bounds the daily probability of a sale.
         """
 
         root_p, root_q, dow_factor = self._root_for_item(item)
@@ -379,14 +368,7 @@ def tail_probability(pmf: Sequence[float], available_units: float) -> float:
 
 
 def service_percentile_for_horizon(days: int) -> float:
-    """Raw mapping to the ~90% objective on the completed evidence surface.
-
-    Cycle 39 (SPA-375): completing the quiet-month evidence deflates
-    occurrence chain-wide, so the arm steps up one level to keep the same
-    physical units on live items — P90 for short windows, P95 beyond —
-    ratified seasonal-provisional (fit Jan-May 2026, validated May-Jul)
-    with a winter re-read scheduled in SPA-375 acceptance.
-    """
+    """Cover 90% of modeled demand through 14 days, and 95% beyond that."""
 
     if days <= 14:
         return 0.90

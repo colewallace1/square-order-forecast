@@ -1,11 +1,8 @@
 # How the quantities are computed
 
-square-reorder answers one question per item: how much should I buy now so I
+square-order-forecast answers one question per item: how much should I buy now so I
 don't run out before the next order arrives, without tying up cash in stock
-that sits? The math was copied from the original planner, the hosted buying
-planner described in the [README](../README.md#where-the-math-comes-from).
-Three modules are kept byte for byte identical to it (`demand_forecast.py`,
-`supplier_order_policy.py`, `warehouse_supply.py`).
+that sits?
 
 ## Forecast
 
@@ -96,15 +93,6 @@ Every item that sells is forecast, but only items with a vendor in `items.csv`
 are ordered. An item with no vendor gets the default terms (7-day lead time,
 ordered weekly) for its forecast, appears in `forecast.csv`, and is listed in
 `needs_vendor.csv` instead of `suggested_orders.csv`.
-
-## How closely it matches the original planner
-
-In a comparison on one retailer, total suggested order dollars differed by
-about 1%. This checks agreement between two planners on that retailer's data;
-it does not measure forecast accuracy or savings for a new shop. The
-original planner also uses inputs this tool does not have (stock already on
-order, per-vendor order cutoffs, a guard against phantom stock). That is where
-the two can differ.
 
 ## Known limits
 

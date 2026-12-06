@@ -1,8 +1,8 @@
-# square-reorder
+# square-order-forecast
 
 **Suggested purchase orders for independent retailers that sell on Square.**
 
-square-reorder reads your daily sales and stock from Square, adds the vendor terms
+square-order-forecast reads your daily sales and stock from Square, adds the vendor terms
 you know (who you buy from, cost, case size, order minimum, lead time), and
 writes a spreadsheet of what to order from each vendor this week: rounded to
 whole cases, checked against each vendor's minimum, and sized so you don't run
@@ -13,11 +13,6 @@ out before the next delivery without tying up cash in stock that sits.
   sales, stock and suggested orders in files on your computer.
 - **No dependencies.** Python 3.11+ and nothing else (on Windows, pip also
   adds Python's time zone data).
-- **The same math as a production planner.** The forecast and order sizing
-  were copied byte for byte from an existing hosted buying planner
-  ([where the math comes from](#where-the-math-comes-from)). On one retailer,
-  given the same inputs, the two suggested orders about 1% apart in dollars
-  ([details](docs/how-it-works.md#how-closely-it-matches-the-original-planner)).
 
 It suits shops with one to a few dozen locations, with or without a central
 warehouse. Other point-of-sale systems work too, through your own CSV exports.
@@ -27,7 +22,7 @@ warehouse. Other point-of-sale systems work too, through your own CSV exports.
 Try a sample order before connecting a store. You need a computer with
 [Python 3.11 or newer](https://www.python.org/downloads/).
 
-1. [Download the project ZIP](https://github.com/colewallace1/square-reorder/archive/refs/heads/main.zip)
+1. [Download the project ZIP](https://github.com/colewallace1/square-order-forecast/archive/refs/heads/main.zip)
    and extract it. On a Mac, right-click the extracted folder in Finder and
    select **New Terminal at Folder** under Services. On Windows, open that
    folder in File Explorer, type `powershell` in the address bar and press
@@ -66,29 +61,29 @@ files and resume later. It saves your order spreadsheet in the store folder
 and prints the path. Check the suggested cases against stock already on
 order before buying. The planner cannot see open purchase orders.
 
-**Using a coding agent?** Ask it to set up square-reorder for your store.
+**Using a coding agent?** Ask it to set up square-order-forecast for your store.
 [AGENTS.md](AGENTS.md) walks it through the handoff for entering credentials
 in your own terminal.
 
 ### Command-line installation
 
-If you prefer the `square-reorder` command, install it from the extracted folder:
+If you prefer the `square-order-forecast` command, install it from the extracted folder:
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-square-reorder plan --data examples --out data/demo/suggested_orders.csv
+square-order-forecast plan --data examples --out data/demo/suggested_orders.csv
 ```
 
 On Windows PowerShell, create the environment with `py -3 -m venv .venv`,
 then run `.venv\Scripts\python -m pip install -e .`. Use
-`.venv\Scripts\square-reorder.exe` for the commands below.
+`.venv\Scripts\square-order-forecast.exe` for the commands below.
 
 ```sh
-square-reorder pull --out data/store --prompt-token
+square-order-forecast pull --out data/store --prompt-token
 # Review locations.csv, items.csv and vendors.csv in data/store before planning.
-square-reorder plan --data data/store --out data/store/suggested_orders.csv
+square-order-forecast plan --data data/store --out data/store/suggested_orders.csv
 ```
 
 ## Reading the output
@@ -110,7 +105,7 @@ flowchart TB
     square[("Square")] -- "pull (read-only)" --> data["Sales, stock,<br/>stock history, catalog"]
     terms["Your vendor terms<br/>items.csv, vendors.csv"] --> plan
     data --> plan
-    subgraph plan ["square-reorder plan"]
+    subgraph plan ["square-order-forecast plan"]
         direction LR
         forecast["Forecast demand<br/>per item and store"] --> size["Size to<br/>whole cases"] --> cost["Price the<br/>last case"] --> minimum["Check vendor<br/>minimums"]
     end
@@ -200,14 +195,6 @@ Square only. [More](docs/how-it-works.md#known-limits).
 - [How it works](docs/how-it-works.md): forecast, sizing, cost test, limits
 - [AGENTS.md](AGENTS.md): setup runbook for coding agents
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
-
-## Where the math comes from
-
-The forecast and order sizing were copied byte for byte from an existing
-hosted buying planner. These docs call it "the original planner". Three files
-are kept identical to it, and the tests check that they stay that way. The
-original planner also knows things this tool does not, such as stock already
-on order, so the two can differ.
 
 ## License
 

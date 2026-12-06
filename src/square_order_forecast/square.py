@@ -34,7 +34,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import data
 
-SQUARE_VERSION = "2026-08-19"  # pinned to match the original planner's Square connector
+SQUARE_VERSION = "2026-08-19"
 DEFAULT_BASE_URL = "https://connect.squareup.com"
 SQUARE_HOSTS = (DEFAULT_BASE_URL, "https://connect.squareupsandbox.com")
 SKIPPED_LINE_TYPES = {"CUSTOM_AMOUNT", "GIFT_CARD"}
@@ -773,7 +773,7 @@ def _read_slices(label: str, slices: Sequence[tuple[str, str | None]],
     results: dict[int, T] = {}
     merged = 0
     last_report = time.monotonic()
-    pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="square-reorder-square")
+    pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="square-order-forecast-square")
     try:
         pending: dict[Future[T], int] = {
             pool.submit(run, after, before): index for index, (after, before) in enumerate(slices)}

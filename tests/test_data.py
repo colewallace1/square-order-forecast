@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from square_reorder import data
-from square_reorder.data import CatalogEntry, Item
+from square_order_forecast import data
+from square_order_forecast.data import CatalogEntry, Item
 
 CATALOG = {
     "V1": CatalogEntry("V1", sku="COF-1", gtin="012345678905"),

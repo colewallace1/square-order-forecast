@@ -3,9 +3,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
-from square_reorder import demand_forecast as model
-from square_reorder import planner
-from square_reorder.data import CatalogEntry, Item, Sale, Vendor
+from square_order_forecast import demand_forecast as model
+from square_order_forecast import planner
+from square_order_forecast.data import CatalogEntry, Item, Sale, Vendor
 
 AS_OF = date(2026, 11, 8)
 
@@ -53,8 +53,7 @@ def test_horizon_formula_assumes_the_order_goes_out_tomorrow():
     vendors = {"Acme": Vendor("Acme", lead_time_days=7, order_every_days=7)}
     item = Item("V1", vendor="Acme")
     # Warehouse: out tomorrow (1) + lead 7 + receiving 1 + transfer 3 = on the shelf day 12;
-    # cover until the day before the next order's shelf day: 12 + 7 = 19 (the original
-    # planner's _protection_days_after_shelf gives 19 for the same inputs).
+    # cover until the day before the next order's shelf day: 12 + 7 = 19.
     warehouse = planner.vendor_terms(item, vendors, warehouse_mode=True)
     assert (warehouse.pre_receipt_days, warehouse.horizon_days) == (12, 19)
     assert (warehouse.supplier_receipt_day, warehouse.transfer_days) == (9, 3)

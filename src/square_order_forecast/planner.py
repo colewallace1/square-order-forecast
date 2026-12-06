@@ -1,10 +1,6 @@
 """Turn daily sales, stock, and vendor terms into suggested purchase orders.
 
 Pure functions over the records in ``data.py``; no file or network access.
-The forecast (``demand_forecast``) and the order sizing
-(``supplier_order_policy`` with ``warehouse_supply``) are copied unchanged
-from the original buying planner; this module only prepares their inputs and
-reads their answers.
 """
 
 from __future__ import annotations
@@ -260,7 +256,7 @@ def demand_observations(
 
 
 def decline_signals(observations: Sequence[model.DemandObservation], as_of: date) -> dict[int, tuple[float, str | None]]:
-    """The chain-wide decline signal per item (the original planner's ``_case_cost_inputs``).
+    """The chain-wide decline signal per item.
 
     A decline is no sale across at least 28 exposed store-days in the last
     28 days, or a last-28 rate per exposed day under half the prior-28 rate,
@@ -350,7 +346,7 @@ def forecast_pairs(
 def classify_cart(vendor_name: str, vendor: Vendor | None, lines: Sequence[OrderLine]) -> tuple[str, str, str]:
     """Status, minimum text, gap text. A minimum never changes quantities.
 
-    Same rules as the original planner's ``evaluate_cart_constraints``: dollars need every
+    Dollar minimums need every
     line's cost, cases need every line's case pack, units count units.
     "none" means the vendor has no minimum; blank means none on file.
     """
